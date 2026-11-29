@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isInviteCodeShape, normalizeInviteCode } from "@/lib/admin/invites";
 import { getSignupMode, inviteLooksValid } from "@/lib/data/signup";
+import { isDemoAccount } from "@/lib/demo-account";
 import { createClient } from "@/lib/supabase/server";
 
 /*
@@ -207,6 +208,9 @@ export async function updatePassword(_prev: AuthResult, formData: FormData): Pro
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return fail("That reset link has expired. Request a new one.");
+  // The demo login is shared and printed on /login: one visitor changing its
+  // password would lock out every visitor after them.
+  if (isDemoAccount(user.email)) return fail("The demo account's password can't be changed.");
 
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return fail(friendly(error.message));

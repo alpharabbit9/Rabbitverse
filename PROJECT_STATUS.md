@@ -11,7 +11,7 @@
 > - Spec & phased plan: `C:\Users\User\.claude\plans\you-are-my-senior-peaceful-pearl.md`
 > - Design system (colors, themes, philosophy): [`design.md`](design.md)
 
-_Last updated: 2026-09-05_
+_Last updated: 2026-11-29_
 
 > **V2 has begun.** V1 is finished; V2.0 ("Tell Rabbit what you did; Rabbit tells you when
 > you're off-track") is a two-pillar build in **7 phases** — full spec in the plan file
@@ -145,7 +145,8 @@ Dark by default, calm and premium, with a code-drawn **SVG rabbit mascot** that 
 - 🟡 Supabase `pg_cron` + Edge Function sending VAPID push — **code-complete**: Edge Function `supabase/functions/send-reminders/index.ts` + cron migration `0003_reminders.sql`. Needs VAPID keys generated, function secrets set, function deployed, and migration `0003` run (steps in `SUPABASE_SETUP.md` §6).
 
 ### Phase 1.5 (after v1)
-- ⬜ Per-exercise logging (sets/reps/weight) + strength graphs
+- 🟡 Per-exercise logging (sets/reps/weight) + strength graphs — **superseded and now underway as
+  "Workout v2"** (see that roadmap section); Phase 1 (schema + data layer) shipped
 - ⬜ Seasonal accent themes
 - ✅ Data export (JSON/CSV) — `/api/export`, Settings → Data (V3.0 Phase G)
 
@@ -275,6 +276,56 @@ Dark by default, calm and premium, with a code-drawn **SVG rabbit mascot** that 
   is the real guard against a server-only module leaking into a client bundle. Green baseline at
   commit time: eslint clean · vitest 225/225 · `next build` 24 routes.
 
+### Workout v2 — Plan → Session → Performance → AI Coach (5 phases)
+> Plan: `C:\Users\User\.claude\plans\i-want-a-full-eager-mango.md`. A full restructure of the
+> Workout section: a real training model (exercises, sets, reps, weight, sessions), a bento
+> dashboard, a live session screen + history/calendar, a compute-on-read analytics engine
+> (volume / est-1RM / PRs / muscle-focus / consistency), and a Groq **AI Coach**. Decisions:
+> week-start is **per-user configurable**, existing workout history was a **fresh start** (dropped),
+> the exercise catalogue is **pre-seeded global + user customs**.
+- ✅ **Phase 1 — Foundation (DB + data layer)**: migration `0011_workout_v2.sql` drops the V1
+  `workout_logs` / `workout_plan_days`, adds `exercise_library` (global seed + customs),
+  `workout_plans` → `workout_plan_days` → `workout_plan_exercises`, and
+  `workout_sessions` → `workout_session_exercises` → `workout_sets`; a ~46-row global catalogue with
+  muscle tags; `user_profiles.week_start`; a rewritten `handle_new_user()` seed + existing-user
+  backfill; and `admin_user_stats` swapped `n_workout_logs`→`n_workout_sessions`. Data layer:
+  `sessionsToWorkoutLogs` bridge feeds the untouched aggregate/target/streak engines from
+  `workout_sessions`; `getWorkoutData`, overview + profile reads repointed; `dates.ts` gained
+  configurable-week-start helpers (`weekdayFrom`/`startOfWeek(iso,weekStart)`/`weekOrder`/
+  `daysLeftInWeek`); `session.weekStart`; new TS types (`Exercise`/`WorkoutPlan`/`PlanExercise`/
+  `WorkoutSession`/`SessionExercise`/`WorkoutSet`); admin/export/seed touchpoints updated. The
+  existing simple Workout UI still renders, now sourced from the new tables. **`0011` is applied to
+  the live DB** (confirmed by an anon-key probe on 2026-11-29: `workout_logs` gone, 46 global
+  exercises). tsc · vitest 255 · `next build` all green.
+- 🟨 **Phase 2 — The UI layer** (plan: `.claude/plans/plan-phase-2-ui-staged-petal.md`). Four routes, each split
+  A (server fetcher + bento + read-only) / B (actions + interactivity).
+  - ✅ **P0 — Prerequisites**: `lib/muscles.ts` (+ tests), `getExercises()` + `EXERCISE_SELECT`,
+    the `setWorkoutDay` clobber fix + `activePlanId` hardening + `revalidateWorkout()` in
+    `workout/action-helpers.ts`, ten new icons, `saveWeekStart` + the Settings selector, and
+    `weekStart` honoured by `targets.ts` / `data/overview.ts`.
+  - ✅ **1A — `/workout` bento (read-only)**: `lib/workout-analytics.ts` (+ 35 tests) — the
+    compute-on-read engine (Epley 1RM, volume, PRs, muscle attribution, consistency, week rollup);
+    `workout-dashboard.tsx` + `components/workout/` (session-status, today-card, week-strip,
+    session-row, pr-shelf, muscle-balance-card); rewritten `page.tsx` (adds `getExercises()`, feeds
+    demo mode `workoutSessions`/`exerciseLibrary`) and a `loading.tsx` mirroring the grid span-for-span.
+  - ✅ **1B — `/workout` interactivity**: `quick-log.tsx` (done/rest tap in the hero, weight +
+    body-fat under the trend, height behind a disclosure); the optimistic day status is owned by
+    the dashboard so the hero's pill and its buttons move together. `workout-view.tsx` and
+    `workout-forms.tsx` deleted.
+  - ✅ **2A — `/workout/plan` (read-only)**: `getWorkoutPlanPage()` (exactly three queries — the
+    active plan with days + target exercises embedded, the plan roster, the catalogue; no sessions,
+    no body metrics, no 364-day activity); `plan/{page,plan-view,loading}.tsx`;
+    `components/workout/{plan-day-card,plan-exercise-row,exercise-library-card}`; and
+    `plannedMuscleVolume()` in the analytics engine for the weekly-load radar.
+  - ✅ **2B — `/workout/plan` writes**: `plan-actions.ts` (11 actions — day, plan-exercise CRUD +
+    reorder, plan create/rename/switch/delete, custom-exercise create/delete) over a new pure
+    `lib/workout-plan-input.ts` (+ 23 tests); `components/workout/{plan-day-editor,exercise-picker,
+    custom-exercise-form,plan-switcher}` and `plan/plan-builder.tsx`. `plan-editor.tsx` deleted.
+  - ⬜ **3A / 3B — `/workout/session/[date]`** · ⬜ **4A / 4B — `/workout/history`**
+- ⬜ **Phase 3 — Live session screen + history/calendar routes**
+- ⬜ **Phase 4 — Analytics engine + bento dashboard + configurable-week-start target wiring**
+- ⬜ **Phase 5 — AI Coach (Groq, mirrors the project-planner pattern)**
+
 ### Beyond V2.0 (design-for, not building)
 - ⬜ 2.1 — AI reflections & advice (weekly summary over aggregates + target statuses)
 - ⬜ 2.2 — Income & savings (new domain + savings-goal target + new parser intents)
@@ -327,7 +378,252 @@ and the signed-in half of Create New Project (the Groq call and the write).
 
 > Newest first. Each entry: date · what changed · what's next.
 
-### 2026-09-05 (latest) — Reverted to single-font: Plus Jakarta Sans only
+### 2026-11-29 (latest) — Public recruiter demo account
+
+A shared login so recruiters can see the real app (not demo mode) without signing up.
+
+- **`src/lib/demo-account.ts`** — the one source of truth: `demo@rabbitverse.test` /
+  `Demo#Rabbit2026`, display name "Guest", plus `isDemoAccount()`. The `.test` TLD is reserved
+  (RFC 2606), so no inbox can exist for it — nobody can take the account over via a reset email.
+- **`/login`** — a "Recruiter demo" panel (`components/auth/demo-credentials.tsx`) above the form:
+  both credentials in the open with copy buttons, and a one-tap **Sign in as demo** that posts
+  through the same `signInWithPassword` action (same error banner, no second auth path).
+  Hidden when `SHOW_DEMO_LOGIN=false` (server env var).
+- **Guard:** `updatePassword` refuses the demo account, so a visitor reaching `/auth/reset` while
+  signed in can't lock everyone else out. (A determined visitor could still call Supabase's
+  `/auth/v1/user` directly with their JWT — the reset script below restores the password.)
+- **`npm run demo:seed`** (`scripts/demo-account.mjs`) — creates or repairs the account and
+  **resets** it to a deterministic year of data: ~1 yr of expenses tuned near the ৳20k/৳6k caps,
+  a Push·Pull·Legs plan with targets, a year of sessions with progressive overload (real
+  PRs/volume trends), a slump ~5 months back, body-metric recomposition, journal moods, and six
+  projects covering planned/ongoing/completed, checklist + numeric progress, and two that trip
+  the behind-pace warning. Today's workout and check-in are left open for the visitor. All data
+  writes use the demo user's own JWT (RLS-scoped); the service-role key, if present, only
+  creates/confirms the auth user, restores its password, and pins `users.role = 'member'`.
+- **Probed the live DB (anon key):** migrations through **`0011` are applied**; sign-ups `open`;
+  email confirmation **on** (`mailer_autoconfirm: false`), which is why the account has to be
+  created pre-confirmed (admin API or dashboard) rather than through `/signup`.
+- **Account created** by Rifat in the Supabase dashboard (auto-confirmed), then seeded with
+  `npm run demo:seed`: 522 expenses (monthly spend ৳15.7k–18.8k, under the ৳20k cap), 208
+  completed sessions / 3,015 sets, 96 body metrics, 275 journal entries, 6 projects with 26
+  milestones and 127 progress logs. The spend mix was tuned twice — the first pass ran ~৳21k/month
+  and put every month over the cap.
+- **Verified:** eslint · vitest 334/334 · `next build` (28 routes); panel renders on local `/login`
+  with no console errors. **Signed in as the demo user against the live DB**, every app route
+  (`/`, `/workout`, `/workout/plan`, `/expenses`, `/projects`, a project detail, `/mental-health`,
+  `/quick-add`, `/settings`) returns 200 with the seeded content and no error boundary, and
+  `/admin` 404s for it. This is also the **first time the Workout v2 read paths ran against real
+  rows** — clean, no server errors in the dev log.
+- **Shipped with the Workout v2 work.** Production (`df86b16`) was still querying `workout_logs`,
+  which `0011` had dropped from the live DB — so every signed-in user's Overview/Workout was
+  broken. Both are now committed and pushed to `main` together.
+
+**Still outstanding:** the demo password can only be *restored* by the script when
+`SUPABASE_SERVICE_ROLE_KEY` is in `.env.local` (it isn't yet); without it the script re-seeds data
+but can't undo a password change. Workout v2's **write** paths (1B/2B actions) are still
+unexercised against real rows.
+
+### 2026-09-09 — Workout v2, Phase 2: the plan builder (2A · 2B)
+
+`/workout/plan` now exists: the seven-day template on its own route, read-only in 2A and fully
+editable in 2B. It also closes the gap 1B opened — plan editing had been unreachable since
+`workout-view.tsx` was deleted, and the dashboard's week-strip panel now links straight to it.
+
+- **`getWorkoutPlanPage()` — three queries, and only three.** The active plan (with its days and
+  their target exercises embedded via a new frozen `PLAN_PAGE_SELECT`), the plan roster for the
+  switcher, and the catalogue. No sessions, no body metrics, no 364-day activity window: splitting
+  the builder onto its own route is only worth doing if the route stops paying for the dashboard's
+  history.
+- **Layout.** Row A reuses the project-detail hero+rail shell verbatim
+  (`lg:grid-cols-[minmax(0,1fr)_clamp(300px,26vw,360px)]`) — plan header beside a weekly-load radar.
+  Row B is the seven days plus the library: eight cards, exactly 4x2 at `xl` and 2x4 at `sm`, with
+  the library taking `lg:col-span-2` to fill what would otherwise be a 3+3+2 hole. Still no
+  row-spans anywhere.
+- **`plannedMuscleVolume()` has two units, deliberately.** The spec said tonnage
+  (`sets x mid-reps x target weight`), but `target_weight` is optional and the seeded default plan
+  sets none — which would render every axis at zero and read as a broken chart on a new account.
+  So it counts tonnage whenever *any* exercise in the plan carries a weight, and **planned sets**
+  otherwise (which is the unit a split is usually judged in anyway); the card's subtitle says
+  which. Mid-reps falls back to the catalogue's own default range.
+- **2B's eleven actions** live in `plan-actions.ts`, split from `actions.ts` (now 123 lines) along
+  the log-vs-template seam. Hazards handled explicitly: `addPlanExercise` upserts the plan day first
+  when a fresh plan has no row for that weekday (the FK is NOT NULL); `reorderPlanExercises` reads
+  `exercise_id` back from the database rather than trusting the client, so a crafted payload cannot
+  repoint a row under cover of a reorder; `createPlan` inserts inactive then activates, so the
+  partial unique index `idx_workout_plans_one_active` is never briefly violated; `deletePlan`
+  refuses the last plan and promotes a survivor if the deleted one was active;
+  `createCustomExercise` translates PG `23505` into "You already have an exercise called that."
+- **`is_rest_day` is a real checkbox now.** It used to be inferred from the label with `/rest/i`,
+  which made "Rest-day mobility" a rest day, "Recovery" not one, and a day called Rest unable to
+  carry exercises.
+- **Validation was extracted to `lib/workout-plan-input.ts` — for a hard reason.** Every export of a
+  `"use server"` module becomes a callable endpoint and must be async, so a synchronous validator
+  cannot live in `plan-actions.ts`, and an un-exported one cannot be tested. Moving it out bought
+  23 tests over the bounds that are the only thing standing between a form and an unconstrained
+  column.
+- **Three real defects found during verification:**
+  1. **`parseWeekday("")` returned Monday.** `Number("")` and `Number(null)` are both `0`, so a form
+     that lost its `weekday` field validated cleanly and would have written to Monday. Caught by a
+     test, fixed with an explicit blank check. The same latent flaw was in the old `actions.ts`.
+  2. **The demo plan never set `isRestDay`**, so the page reported "0 rest days" and rendered the
+     two recovery days as if the user had forgotten to add exercises. `sample-data` now mirrors the
+     real column.
+  3. **The header metrics duplicated every label** — a `<dl>` with the label in both an `sr-only`
+     `<dt>` and the visible `<dd>`, so a screen reader read "training days 7 training days".
+- **Interaction.** One day card in edit mode at a time; the toast and the close live **inside the
+  `useActionState` reducer, not an effect** (an effect re-fires on an identical result and the card
+  never closes). Reorder is `ChevronUp`/`ChevronDown`, not drag — no dnd library in the repo, a grip
+  handle alone lies on touch, and arrows are keyboard-accessible for free. Removing one plan row is
+  undoable (`useUndoableDelete`, 5s grace); deleting a *custom exercise* cascades, so it stops on a
+  `ConfirmDialog` that names how many plan days it will empty.
+- **Verified:** tsc clean · eslint clean · vitest **334/334** · `next build` clean, 28 routes. In
+  demo mode: the plan renders 7 days in week order with the rest days compact, the library filters,
+  and Row A/Row B measure 1 column at 428px, `minmax(0,1fr) 300px` + 3 columns at `lg` (library
+  spanning 2), and `360px` + 4 columns at `xl` — no horizontal scroll or clipped numbers at any of
+  them. With the builder temporarily rendered in demo, all 94 controls appear with correct
+  aria-labels: 7 "Add exercise", 7 day pencils, and 16 rows x (up / down / edit / remove).
+
+**Still outstanding:** migration `0011_workout_v2.sql` is **not applied to the live DB**, so every
+write in 1B and 2B is verified by build, typecheck, unit test and rendered markup — not against real
+rows. Applying it is the gate for exercising the plan builder end to end.
+
+### 2026-09-09 — Workout v2, Phase 2: the bento dashboard (P0 · 1A · 1B)
+
+Phase 1 built the training model and nothing rendered it — `page.tsx` was still fetching
+`recentSessions` and `weekStart` and throwing them away. This session made it visible: the whole
+`/workout` route is now a twelve-card bento over the new model, read-only in 1A and writable in 1B.
+Plan: `.claude/plans/plan-phase-2-ui-staged-petal.md`.
+
+- **P0 was already in the tree** from the previous session (muscles vocabulary, `getExercises()`,
+  the `setWorkoutDay` read-then-narrow-write fix, the week-start setting and its target wiring).
+  Re-verified rather than re-done: tsc clean, 270 tests green.
+- **`lib/workout-analytics.ts` — the compute-on-read engine** (35 tests). Pure, importing nothing
+  from `lib/data` or `lib/supabase`, so it runs the same in a server page, a client card and a unit
+  test. Three rules are baked into every function and are why the numbers agree across screens:
+  only `completed` sets count; a set with no weight adds 0 volume and never becomes a 1RM; a session
+  whose status isn't `completed` contributes nothing. Muscle credit is primary x1.0 + each secondary
+  x0.5, routed through `muscleWeights()` so the seed's undocumented `legs` key spreads across
+  quads/hamstrings/glutes instead of vanishing.
+- **The bento.** Row A: four KPI tiles (week sessions vs target, volume + 30-day spark, body weight
+  + 30-day delta, BMI). Row B: Today hero · week strip in the user's own week order · volume trend ·
+  muscle radar · weight/BMI trend · PR shelf · recent sessions. Row C: the year heatmap.
+  `grid-cols-*` + `col-span-*` only — **no `row-span`, no `auto-rows`** — with paired charts
+  height-matched instead and list cards capped by `max-h-... overflow-y-auto`. One new tier,
+  `xl:grid-cols-12`, because an 8/4 and a 7/5 split can't be spelled at the repo's old
+  `lg:grid-cols-4` ceiling; `lg` deliberately stays at 6 (the `lg:pl-72` sidebar leaves a ~656px well).
+- **Three real defects found and fixed during verification, not guessed at:**
+  1. **Recent Sessions showed the five *oldest* days.** The card sliced the array assuming
+     newest-first — true of `getWorkoutData`, false of `sample-data`. Now sorted explicitly, so it
+     no longer depends on an undocumented fetcher ordering.
+  2. **The Volume tile clipped at 428px** — "22,210kg" wants 110px and a 2-up tile leaves 82px once
+     the sparkline has its 68. Tonnage now renders compactly (`22.2t` above 1000kg).
+  3. **Demo data loaded a Plank with 47.5kg**, which put "Plank 47.5kg x 51" at the top of the PR
+     shelf. `buildSampleSessions` now leaves bodyweight exercises unloaded — which also means demo
+     mode finally exercises the analytics engine's unloaded-set path.
+- **1B** moved the write controls onto the bento: the done/rest tap lives inside the Today hero, the
+  weight + body-fat form under the weight trend, and height behind a disclosure (a one-time value
+  shouldn't hold permanent space). The optimistic status is owned by the dashboard rather than the
+  form, so the hero's status pill and the buttons under it can't disagree mid-flight. A day with a
+  live session renders read-only here, matching P0's refusal instead of firing a write guaranteed to
+  fail. `workout-view.tsx` and `workout-forms.tsx` are deleted.
+- **Verified:** `tsc --noEmit` clean · eslint clean · vitest **305/305** (270 + 35 analytics) ·
+  `next build` clean, 27 routes. In demo mode at 428x926: no horizontal scroll, no clipped
+  `number-display`, all twelve cards present, and `forms: 0` (write controls correctly absent).
+  `col-span` values confirmed by computed style at sm/lg/xl — 2/2/2/2/1/1/2, 4/2/4/2/3/3/6,
+  8/4/7/5/5/4/3 — and `loading.tsx`'s spans diff identically against the real grid. No hex or
+  `rgba(` literals outside `globals.css`.
+
+**Known, deliberate gaps to pick up next:**
+- **No session links yet.** `WeekStrip` and `SessionRow` take an optional `hrefFor` / `href` and
+  render as plain cells without it, because `/workout/session/[date]` doesn't exist until 3A —
+  shipping links into a 404 would read as a bug. Wiring them is a one-line change per component.
+- ~~**The plan-day renamer is temporarily unreachable.**~~ Resolved the same day by 2A/2B:
+  `/workout/plan` replaces it, and the dashboard links to it. `plan-editor.tsx` is deleted.
+- **The signed-in write path is unexercised** — migration `0011_workout_v2.sql` is still not applied
+  to the live DB, so 1B's actions were verified by build/typecheck and by rendering the controls in
+  demo mode, not against real rows.
+
+### 2026-09-09 — Workout v2, Phase 1: the training-model foundation
+
+The Workout section is being rebuilt from a day-granular boolean tracker into a real
+Plan → Session → Performance → AI Coach system. Phase 1 lays the database + data-layer foundation;
+the UI, analytics engine and AI Coach follow in Phases 2–5. Full spec:
+`C:\Users\User\.claude\plans\i-want-a-full-eager-mango.md`.
+
+- **Three decisions locked with Rifat:** week-start is **per-user configurable** (weekdays stored
+  absolutely, Mon=0…Sun=6; the setting only rotates display + the "this week" window); existing
+  workout history was a **fresh start** (V1 rows dropped, no backfill — `body_metrics` and
+  `height_cm` kept); the exercise catalogue is a **pre-seeded global set + user customs**.
+- **Migration `0011_workout_v2.sql`.** Drops `workout_logs` and the old `workout_plan_days`; creates
+  `exercise_library` (`user_id NULL` = shared catalogue, readable by all; customs writable only by
+  their owner — a bespoke RLS split), `workout_plans` → `workout_plan_days` →
+  `workout_plan_exercises` (the template) and `workout_sessions` → `workout_session_exercises` →
+  `workout_sets` (what happened, with `*_snapshot` columns freezing history). One row per day
+  (`unique(user_id, session_date)`); `status` is `planned|in_progress|completed|rest|skipped`, so
+  "rested on purpose" and "skipped" are finally distinguishable. Seeds a ~46-exercise global
+  catalogue with primary/secondary muscle tags (the fixed key set: chest, back, shoulders, quads,
+  hamstrings, glutes, calves, biceps, triceps, core, forearms). Adds `user_profiles.week_start`.
+  Rewrites `handle_new_user()` to seed one active plan + 7 days, **and backfills the same default
+  plan for existing accounts** (whose old plan the DROP removed). Recreates `admin_user_stats` with
+  `n_workout_sessions` in place of `n_workout_logs`. Fully idempotent.
+- **The bridge that kept the blast radius small.** The shared engines (`computeSignals`,
+  `computeStreak`, `computeTargetStatuses`, the activity heatmap) all consume a `{date, done}`
+  `WorkoutLog[]`. New `sessionsToWorkoutLogs()` derives exactly that from `workout_sessions`
+  (`done = status==='completed'`), so **none of those engines changed** — only the reads that feed
+  them (`getWorkoutData`, `overview.ts`, `profile.ts`) were repointed at `workout_sessions`. The
+  existing simple Workout page still renders, now sourced entirely from the new tables.
+- **The rest of the data layer.** New TS types (`Exercise`, `WorkoutPlan`, `PlanExercise`,
+  `WorkoutSession`, `SessionExercise`, `WorkoutSet`; `WorkoutPlanDay` extended with `isRestDay`).
+  `dates.ts` gained backward-compatible configurable-week-start helpers (`weekdayFrom`,
+  `startOfWeek(iso, weekStart=0)`, `weekOrder`, `daysLeftInWeek`) — every existing Monday caller is
+  unchanged. `session.weekStart` threaded through (server-only, no client ripple). Write actions
+  `setWorkoutDay`/`saveWorkoutPlanDay` repointed to `workout_sessions`/plan-scoped days. Admin
+  `COUNT_COLUMNS`, `read-surface.test.ts` allow-list, the `/api/export` table set + export-card, and
+  `seedProfileDefaults()` all updated for the new schema.
+- **Verified:** `tsc --noEmit` clean · `vitest` **255/255** (incl. the updated read-surface guardrail)
+  · `next build` clean (27 routes). Migration re-read for idempotency by eye.
+
+**Same-day audit: asked "is the DB layer fully to spec?" and it wasn't — five real gaps found and
+fixed** against the written, approved Phase 1 plan (not just re-reading my own summary — re-diffed
+the plan text against the code):
+1. **`n_workout_sets` was missing** from `admin_user_stats()` and `lib/admin/types.ts` — the plan
+   explicitly called for it alongside the `n_workout_logs`→`n_workout_sessions` swap. Added the
+   column to the RPC return + count query, `COUNT_COLUMNS`, `AdminCounts`, `EMPTY_COUNTS`.
+2. **The rich data layer didn't exist yet** — `shared.ts` was missing `shapeExercises`,
+   `shapePlanExercises`, `shapeSessionExercises`, `shapeSets`, `shapeSessions` entirely, and
+   `getWorkoutData` fetched only bare plan-days and bare sessions (no exercises, no sets) —
+   contradicting the plan's explicit "fetch: active plan + days + plan_exercises, recent sessions (+
+   session_exercises + sets)". Added all five shapers and rewrote `getWorkoutData` to embed
+   `workout_plan_exercises` (joined to `exercise_library` for display names) under each plan day, and
+   added a `recentSessions: WorkoutSession[]` field — the last 30 days with exercises + sets nested —
+   alongside the unchanged day-granular bridge. Hit and fixed a real Supabase-JS gotcha on the way:
+   building the two select strings with `+` concatenation silently widens their type from a string
+   literal to plain `string`, which breaks the library's compile-time select-parser
+   (`GenericStringError`) — fixed by keeping each a single unbroken literal.
+3. **`sample-data.ts` was never touched**, despite being named a Phase 1 critical file ("add demo
+   sessions/plan/exercises"). Added a 13-exercise demo catalogue, attached `PlanExercise[]` targets to
+   each demo plan day, and a `buildSampleSessions()` generating 14 days of rich `WorkoutSession[]`
+   (exercises + sets) from the existing seeded PRNG — additive, so the existing demo `workoutLogs` /
+   `workoutPlan` bridge consumers are untouched.
+4. **`weekStart` was bolted onto `AppSession` directly instead of `LocaleContext`**, as the plan
+   specified ("add weekStart to LocaleContext/getLocaleContext"). Moved it onto `LocaleContext` itself
+   (`lib/locale.ts`: new field + `normalizeWeekStart` + `DEFAULT_LOCALE_CONTEXT` default), so it now
+   flows automatically through `AppSession extends LocaleContext`, `getLocaleContext()`, and
+   `LocaleProvider` — matching the plan and unblocking Phase 4's "thread through from LocaleContext"
+   without rework. Updated the one test (`money.test.ts`) asserting `normalizeLocaleContext`'s shape.
+5. **`exercise_library` excluded from `/api/export`** — a judgment call (it's a shared catalogue, not
+   personal data), documented inline; the plan's wording didn't explicitly carve this out, so flagging
+   it rather than treating it as silently resolved.
+- **Re-verified after all five fixes:** `tsc --noEmit` clean · `vitest` **255/255** · `next build`
+  clean (27 routes, unchanged route list).
+- **NOT done — needs the account holder.** `0011_workout_v2.sql` has **not** been applied to the live
+  DB. Apply it in the Supabase SQL editor (safe to re-run), then confirm the global catalogue seeded
+  (`select count(*) from exercise_library where user_id is null` → ~46) and that `/workout` + `/`
+  still render (heatmap/streak/target now from sessions). **This drops all existing V1 workout logs —
+  intended, but irreversible.**
+- **Next:** Phase 2 — the plan/session write actions and the Weekly Plan builder UI.
+
+### 2026-09-05 — Reverted to single-font: Plus Jakarta Sans only
 
 Dropped the custom display face entirely — no more Brunson (and a briefly-trialed Bayside). Everything,
 including headings, the wordmark and KPI numbers, now renders in **Plus Jakarta Sans** (`--font-sans`).

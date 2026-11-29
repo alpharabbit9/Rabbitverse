@@ -11,6 +11,7 @@ import {
   Typewriter,
   authInputCls,
 } from "@/components/auth/auth-shell";
+import { DemoCredentials } from "@/components/auth/demo-credentials";
 import type { AuthResult } from "@/app/auth/actions";
 
 const PHRASES = [
@@ -24,11 +25,14 @@ const INITIAL: AuthResult = { ok: false, error: null, message: null };
 
 export function LoginExperience({
   configured,
+  showDemo,
   message,
   signIn,
   signInWithPassword,
 }: {
   configured: boolean;
+  /** Print the public demo account's credentials above the form. */
+  showDemo: boolean;
   message: string | null;
   signIn: () => Promise<void>;
   signInWithPassword: (prev: AuthResult, fd: FormData) => Promise<AuthResult>;
@@ -52,6 +56,8 @@ export function LoginExperience({
     >
       {configured ? (
         <div className="space-y-5">
+          {showDemo ? <DemoCredentials formAction={formAction} pending={pending} /> : null}
+
           <form action={formAction} className="space-y-3">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-fg-secondary">Email</span>
