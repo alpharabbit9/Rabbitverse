@@ -62,7 +62,7 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
   const [{ data: profile }, { data: roster }] = await Promise.all([
     supabase
       .from("user_profiles")
-      .select("display_name, avatar_url, mascot, timezone, currency, locale")
+      .select("display_name, avatar_url, mascot, timezone, currency, locale, week_start")
       .eq("id", user.id)
       .maybeSingle(),
     // `role` rides along in a query that already runs every request, so admin
@@ -100,6 +100,7 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
       tz: profile?.timezone,
       currency: profile?.currency,
       locale: profile?.locale,
+      weekStart: profile?.week_start,
     }),
   };
 });
@@ -111,7 +112,7 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
 export const getLocaleContext = cache(async (): Promise<LocaleContext> => {
   const session = await getSession();
   if (!session) return DEFAULT_LOCALE_CONTEXT;
-  return { tz: session.tz, currency: session.currency, locale: session.locale };
+  return { tz: session.tz, currency: session.currency, locale: session.locale, weekStart: session.weekStart };
 });
 
 /**

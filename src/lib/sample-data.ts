@@ -9,17 +9,22 @@ import { lifeScore, moodState, scoreLabel, type LifeSignals } from "./life-score
 import type {
   BodyMetric,
   DayActivity,
+  Exercise,
   Expense,
   ExpenseCategory,
   JournalEntry,
+  PlanExercise,
   Profile,
   Project,
   ProjectCommit,
   ProjectTask,
   SectionKey,
+  SessionExercise,
   TimelineEvent,
   WorkoutLog,
   WorkoutPlanDay,
+  WorkoutSession,
+  WorkoutSet,
 } from "./types";
 
 function mulberry32(seed: number) {
@@ -125,14 +130,17 @@ export function sampleProjectDetail(p: Project): { tasks: ProjectTask[]; commits
   return { tasks, commits, daysWorked: days.size };
 }
 
+// `isRestDay` mirrors the real `workout_plan_days.is_rest_day` column. Without
+// it the demo plan reported "0 rest days" and rendered its two recovery days as
+// if the user had simply forgotten to add exercises.
 export const workoutPlan: WorkoutPlanDay[] = [
-  { weekday: 0, label: "Push", focus: "Chest · Shoulders · Triceps" },
-  { weekday: 1, label: "Pull", focus: "Back · Biceps" },
-  { weekday: 2, label: "Legs", focus: "Quads · Hamstrings · Calves" },
-  { weekday: 3, label: "Rest", focus: "Mobility & stretching" },
-  { weekday: 4, label: "Upper", focus: "Chest · Back" },
-  { weekday: 5, label: "Cardio", focus: "Run · Core" },
-  { weekday: 6, label: "Rest", focus: "Recovery walk" },
+  { weekday: 0, label: "Push", focus: "Chest · Shoulders · Triceps", isRestDay: false },
+  { weekday: 1, label: "Pull", focus: "Back · Biceps", isRestDay: false },
+  { weekday: 2, label: "Legs", focus: "Quads · Hamstrings · Calves", isRestDay: false },
+  { weekday: 3, label: "Rest", focus: "Mobility & stretching", isRestDay: true },
+  { weekday: 4, label: "Upper", focus: "Chest · Back", isRestDay: false },
+  { weekday: 5, label: "Cardio", focus: "Run · Core", isRestDay: false },
+  { weekday: 6, label: "Rest", focus: "Recovery walk", isRestDay: true },
 ];
 
 // ---- generated series ----------------------------------------------------
@@ -203,6 +211,143 @@ function buildBodyMetrics(): BodyMetric[] {
 
 export const bodyMetrics: BodyMetric[] = buildBodyMetrics();
 export const heightCm = 178;
+
+// ---- Workout v2 demo data: exercises, plan targets, rich sessions ---------
+// A small mirror of the real global catalogue seeded in `0011_workout_v2.sql`,
+// so the demo pipeline exercises the same shapes (Exercise/PlanExercise/
+// WorkoutSession/SessionExercise/WorkoutSet) the live app reads.
+
+export const exerciseLibrary: Exercise[] = [
+  { id: "ex-bench", name: "Barbell Bench Press", category: "compound", equipment: "barbell", primaryMuscle: "chest", secondaryMuscles: ["shoulders", "triceps"], defaultRepMin: 5, defaultRepMax: 8, isCustom: false },
+  { id: "ex-incline-db", name: "Incline Dumbbell Press", category: "compound", equipment: "dumbbell", primaryMuscle: "chest", secondaryMuscles: ["shoulders", "triceps"], defaultRepMin: 8, defaultRepMax: 12, isCustom: false },
+  { id: "ex-ohp", name: "Overhead Press", category: "compound", equipment: "barbell", primaryMuscle: "shoulders", secondaryMuscles: ["triceps"], defaultRepMin: 5, defaultRepMax: 8, isCustom: false },
+  { id: "ex-tricep-pushdown", name: "Tricep Pushdown", category: "isolation", equipment: "cable", primaryMuscle: "triceps", secondaryMuscles: [], defaultRepMin: 10, defaultRepMax: 15, isCustom: false },
+  { id: "ex-deadlift", name: "Deadlift", category: "compound", equipment: "barbell", primaryMuscle: "back", secondaryMuscles: ["hamstrings", "glutes", "forearms"], defaultRepMin: 3, defaultRepMax: 6, isCustom: false },
+  { id: "ex-row", name: "Barbell Row", category: "compound", equipment: "barbell", primaryMuscle: "back", secondaryMuscles: ["biceps", "forearms"], defaultRepMin: 6, defaultRepMax: 10, isCustom: false },
+  { id: "ex-pullup", name: "Pull-Up", category: "compound", equipment: "bodyweight", primaryMuscle: "back", secondaryMuscles: ["biceps", "forearms"], defaultRepMin: 5, defaultRepMax: 12, isCustom: false },
+  { id: "ex-curl", name: "Barbell Curl", category: "isolation", equipment: "barbell", primaryMuscle: "biceps", secondaryMuscles: ["forearms"], defaultRepMin: 8, defaultRepMax: 12, isCustom: false },
+  { id: "ex-squat", name: "Back Squat", category: "compound", equipment: "barbell", primaryMuscle: "quads", secondaryMuscles: ["glutes", "hamstrings", "core"], defaultRepMin: 4, defaultRepMax: 8, isCustom: false },
+  { id: "ex-rdl", name: "Romanian Deadlift", category: "compound", equipment: "barbell", primaryMuscle: "hamstrings", secondaryMuscles: ["glutes", "back"], defaultRepMin: 6, defaultRepMax: 10, isCustom: false },
+  { id: "ex-legpress", name: "Leg Press", category: "compound", equipment: "machine", primaryMuscle: "quads", secondaryMuscles: ["glutes", "hamstrings"], defaultRepMin: 8, defaultRepMax: 15, isCustom: false },
+  { id: "ex-calf", name: "Standing Calf Raise", category: "isolation", equipment: "machine", primaryMuscle: "calves", secondaryMuscles: [], defaultRepMin: 12, defaultRepMax: 20, isCustom: false },
+  { id: "ex-plank", name: "Plank", category: "isolation", equipment: "bodyweight", primaryMuscle: "core", secondaryMuscles: [], defaultRepMin: 30, defaultRepMax: 60, isCustom: false },
+];
+
+function exerciseByName(name: string): Exercise {
+  const ex = exerciseLibrary.find((e) => e.name === name);
+  if (!ex) throw new Error(`sample-data: missing exercise "${name}"`);
+  return ex;
+}
+
+/** [name, targetSets, repsMin, repsMax] per plan-day label. Rest days get none. */
+const PLAN_TARGETS: Record<string, [string, number, number, number][]> = {
+  Push: [
+    ["Barbell Bench Press", 4, 5, 8],
+    ["Incline Dumbbell Press", 3, 8, 12],
+    ["Overhead Press", 3, 6, 10],
+    ["Tricep Pushdown", 3, 10, 15],
+  ],
+  Pull: [
+    ["Deadlift", 3, 3, 6],
+    ["Barbell Row", 4, 6, 10],
+    ["Pull-Up", 3, 6, 12],
+    ["Barbell Curl", 3, 8, 12],
+  ],
+  Legs: [
+    ["Back Squat", 4, 4, 8],
+    ["Romanian Deadlift", 3, 6, 10],
+    ["Leg Press", 3, 8, 15],
+    ["Standing Calf Raise", 3, 12, 20],
+  ],
+  Upper: [
+    ["Barbell Bench Press", 3, 6, 10],
+    ["Barbell Row", 3, 6, 10],
+    ["Overhead Press", 3, 6, 10],
+  ],
+  Cardio: [["Plank", 3, 30, 60]],
+};
+
+function planExercisesFor(label: string): PlanExercise[] {
+  return (PLAN_TARGETS[label] ?? []).map(([name, sets, min, max], i) => {
+    const ex = exerciseByName(name);
+    return {
+      id: `pe-${label}-${i}`,
+      exerciseId: ex.id,
+      name: ex.name,
+      sortOrder: i,
+      targetSets: sets,
+      targetRepsMin: min,
+      targetRepsMax: max,
+    };
+  });
+}
+
+// Attach target exercises to each demo plan day — additive (`exercises` is
+// optional on WorkoutPlanDay), so nothing that already reads `workoutPlan`
+// (weekday/label/focus) is affected.
+for (const day of workoutPlan) day.exercises = planExercisesFor(day.label);
+
+/**
+ * The rich, per-exercise/per-set training record for the last two weeks —
+ * mirrors what `getWorkoutData`'s `recentSessions` returns for a signed-in
+ * user, so the demo pipeline exercises the same shapes (session screen,
+ * history, analytics) that live data will once those screens are built.
+ * `workoutLogs` (the day-granular bridge) remains the source of truth for
+ * streaks/targets/heatmap in demo mode, unchanged.
+ */
+function buildSampleSessions(): WorkoutSession[] {
+  return eachDay(addDays(TODAY, -13), TODAY).map((date) => {
+    const wd = weekdayMon0(date);
+    const plan = workoutPlan[wd];
+    const log = workoutLogs.find((w) => w.date === date);
+    const status: WorkoutSession["status"] = log?.done ? "completed" : plan.label === "Rest" ? "rest" : "skipped";
+
+    const exercises: SessionExercise[] =
+      status === "completed"
+        ? (plan.exercises ?? []).map((pe, i) => {
+            const r = mulberry32(seedFromIso(date) + 17 + i);
+            const setCount = pe.targetSets ?? 3;
+            const baseWeight = 40 + i * 15;
+            // Bodyweight work carries reps (or held seconds) and no load, which
+            // is a real shape the analytics engine handles specially — a set
+            // with no weight adds 0 volume and never becomes a 1RM. Loading a
+            // Plank with 47.5kg made the demo's PR shelf pure nonsense.
+            const loaded = exerciseLibrary.find((e) => e.id === pe.exerciseId)?.equipment !== "bodyweight";
+            const sets: WorkoutSet[] = Array.from({ length: setCount }, (_, s) => {
+              const weightKg = loaded ? Math.round((baseWeight + r() * 10) / 2.5) * 2.5 : undefined;
+              const repsMin = pe.targetRepsMin ?? 8;
+              const repsMax = pe.targetRepsMax ?? 12;
+              const reps = Math.round(repsMin + r() * (repsMax - repsMin));
+              return { id: `${date}-${pe.id}-s${s}`, setNumber: s + 1, weightKg, reps, completed: true };
+            });
+            return {
+              id: `${date}-${pe.id}`,
+              exerciseId: pe.exerciseId,
+              name: pe.name,
+              sortOrder: i,
+              targetSets: pe.targetSets,
+              targetRepsMin: pe.targetRepsMin,
+              targetRepsMax: pe.targetRepsMax,
+              sets,
+            };
+          })
+        : [];
+
+    const r = mulberry32(seedFromIso(date) + 29);
+    return {
+      id: `session-${date}`,
+      date,
+      status,
+      durationSeconds: status === "completed" ? Math.round((40 + r() * 30) * 60) : undefined,
+      energy: status === "completed" ? Math.floor(r() * 3) + 3 : undefined,
+      planLabel: plan.label,
+      planFocus: plan.focus,
+      exercises,
+    };
+  });
+}
+
+export const workoutSessions: WorkoutSession[] = buildSampleSessions();
 
 const MOODS: JournalEntry["mood"][] = [3, 4, 4, 5, 4, 3, 5, 4];
 const JOURNAL_SNIPPETS = [

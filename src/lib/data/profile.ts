@@ -29,7 +29,7 @@ export const getProfileSummary = cache(async function getProfileSummary(today: s
       supabase.auth.getUser(),
       supabase.from("user_profiles").select("display_name").maybeSingle(),
       supabase.from("expenses").select("spent_at").gte("spent_at", start),
-      supabase.from("workout_logs").select("log_date,done").gte("log_date", start),
+      supabase.from("workout_sessions").select("session_date,status").gte("session_date", start),
       supabase.from("journal_entries").select("entry_date").gte("entry_date", start),
       supabase.from("project_logs").select("log_date").gte("log_date", start),
     ]);
@@ -50,7 +50,7 @@ export const getProfileSummary = cache(async function getProfileSummary(today: s
 
   const byDate = new Map<string, Partial<SectionCounts>>();
   for (const e of exp ?? []) bump(byDate, String(e.spent_at), "expenses");
-  for (const w of wo ?? []) if (w.done) bump(byDate, String(w.log_date), "workout");
+  for (const w of wo ?? []) if (w.status === "completed") bump(byDate, String(w.session_date), "workout");
   for (const j of jr ?? []) bump(byDate, String(j.entry_date), "mental");
   for (const p of pl ?? []) bump(byDate, String(p.log_date), "projects");
   const activity = buildActivity(start, today, byDate);

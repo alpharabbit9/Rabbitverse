@@ -23,7 +23,11 @@ import { getLocaleContext } from "@/lib/session";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
-/** Every owned table, in a sensible reading order. Keys of the JSON export. */
+/**
+ * Every owned table, in a sensible reading order. Keys of the JSON export.
+ * `exercise_library` is deliberately excluded — it is mostly a shared catalogue
+ * (rows with no owner) rather than the user's own data.
+ */
 const TABLES = [
   "user_profiles",
   "expense_categories",
@@ -31,8 +35,12 @@ const TABLES = [
   "projects",
   "project_tasks",
   "project_logs",
+  "workout_plans",
   "workout_plan_days",
-  "workout_logs",
+  "workout_plan_exercises",
+  "workout_sessions",
+  "workout_session_exercises",
+  "workout_sets",
   "body_metrics",
   "journal_entries",
 ] as const;

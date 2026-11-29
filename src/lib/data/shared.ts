@@ -8,13 +8,18 @@
 import { DEFAULT_TARGETS } from "@/lib/targets";
 import type {
   BodyMetric,
+  Exercise,
   Expense,
   ExpenseCategory,
   JournalEntry,
+  PlanExercise,
   Project,
   ProjectTask,
+  SessionExercise,
   WorkoutLog,
   WorkoutPlanDay,
+  WorkoutSession,
+  WorkoutSet,
 } from "@/lib/types";
 
 /**
@@ -86,12 +91,18 @@ export function shapeTasks(rows: Record<string, unknown>[] | null): ProjectTask[
   }));
 }
 
-export function shapeWorkoutLogs(rows: Record<string, unknown>[] | null): WorkoutLog[] {
-  return (rows ?? []).map((w) => ({
-    date: String(w.log_date),
-    done: Boolean(w.done),
-    planLabel: w.plan_label ? String(w.plan_label) : "",
-    note: w.note ? String(w.note) : undefined,
+/**
+ * The Workout v2 bridge: `workout_sessions` rows → the day-granular `WorkoutLog`
+ * shape the shared engines (aggregate/targets/overview/profile/heatmap) expect.
+ * Only a `completed` session counts as `done` — rest/skipped/in_progress do not,
+ * matching the old "did you train today" semantics exactly.
+ */
+export function sessionsToWorkoutLogs(rows: Record<string, unknown>[] | null): WorkoutLog[] {
+  return (rows ?? []).map((s) => ({
+    date: String(s.session_date),
+    done: String(s.status) === "completed",
+    planLabel: s.plan_label_snapshot ? String(s.plan_label_snapshot) : "",
+    note: s.note ? String(s.note) : undefined,
   }));
 }
 
@@ -105,10 +116,129 @@ export function shapeBodyMetrics(rows: Record<string, unknown>[] | null): BodyMe
     }));
 }
 
+/**
+ * `workout_plan_days` rows, optionally carrying an embedded
+ * `workout_plan_exercises` array (each joined to `exercise_library` for its
+ * display name) when the caller's `select()` asked for it — see
+ * `getWorkoutData`. Absent that embed, `exercises` is simply omitted.
+ */
 export function shapePlan(rows: Record<string, unknown>[] | null): WorkoutPlanDay[] {
   return (rows ?? [])
-    .map((d) => ({ weekday: Number(d.weekday), label: String(d.label), focus: String(d.focus ?? "") }))
+    .map((d) => {
+      const rawExercises = d.workout_plan_exercises;
+      const exercises = Array.isArray(rawExercises) ? shapePlanExercises(rawExercises as Record<string, unknown>[]) : undefined;
+      return {
+        id: d.id ? String(d.id) : undefined,
+        planId: d.plan_id ? String(d.plan_id) : undefined,
+        weekday: Number(d.weekday),
+        label: String(d.label),
+        focus: String(d.focus ?? ""),
+        isRestDay: Boolean(d.is_rest_day),
+        exercises,
+      };
+    })
     .sort((a, b) => a.weekday - b.weekday);
+}
+
+/** The catalogue: a global seed (`user_id` unset on the row) or a personal custom. */
+export function shapeExercises(rows: Record<string, unknown>[] | null): Exercise[] {
+  return (rows ?? []).map((e) => ({
+    id: String(e.id),
+    name: String(e.name),
+    category: e.category ? String(e.category) : undefined,
+    equipment: e.equipment ? String(e.equipment) : undefined,
+    primaryMuscle: e.primary_muscle ? String(e.primary_muscle) : undefined,
+    secondaryMuscles: Array.isArray(e.secondary_muscles) ? (e.secondary_muscles as unknown[]).map(String) : [],
+    defaultRepMin: e.default_rep_min != null ? Number(e.default_rep_min) : undefined,
+    defaultRepMax: e.default_rep_max != null ? Number(e.default_rep_max) : undefined,
+    instructions: e.instructions ? String(e.instructions) : undefined,
+    isCustom: e.user_id != null,
+  }));
+}
+
+/**
+ * A target exercise on a plan day. `name` resolves from the embedded
+ * `exercise_library` join (aliased `exercise_library` by PostgREST) when
+ * present, else falls back to the exercise id so display never breaks.
+ */
+export function shapePlanExercises(rows: Record<string, unknown>[] | null): PlanExercise[] {
+  return (rows ?? [])
+    .map((r) => {
+      const lib = r.exercise_library as Record<string, unknown> | Record<string, unknown>[] | null | undefined;
+      const libRow = Array.isArray(lib) ? lib[0] : lib;
+      return {
+        id: String(r.id),
+        exerciseId: String(r.exercise_id),
+        name: libRow?.name ? String(libRow.name) : String(r.exercise_id),
+        sortOrder: Number(r.sort_order ?? 0),
+        targetSets: r.target_sets != null ? Number(r.target_sets) : undefined,
+        targetRepsMin: r.target_reps_min != null ? Number(r.target_reps_min) : undefined,
+        targetRepsMax: r.target_reps_max != null ? Number(r.target_reps_max) : undefined,
+        targetWeight: r.target_weight != null ? Number(r.target_weight) : undefined,
+        restSeconds: r.rest_seconds != null ? Number(r.rest_seconds) : undefined,
+        notes: r.notes ? String(r.notes) : undefined,
+      };
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** The sets actually performed for one session exercise. */
+export function shapeSets(rows: Record<string, unknown>[] | null): WorkoutSet[] {
+  return (rows ?? [])
+    .map((s) => ({
+      id: String(s.id),
+      setNumber: Number(s.set_number),
+      weightKg: s.weight_kg != null ? Number(s.weight_kg) : undefined,
+      reps: s.reps != null ? Number(s.reps) : undefined,
+      rpe: s.rpe != null ? Number(s.rpe) : undefined,
+      completed: Boolean(s.completed),
+    }))
+    .sort((a, b) => a.setNumber - b.setNumber);
+}
+
+/** One exercise performed within a session, with its sets embedded when the caller asked for them. */
+export function shapeSessionExercises(rows: Record<string, unknown>[] | null): SessionExercise[] {
+  return (rows ?? [])
+    .map((r) => ({
+      id: String(r.id),
+      exerciseId: r.exercise_id ? String(r.exercise_id) : undefined,
+      name: String(r.exercise_name_snapshot),
+      sortOrder: Number(r.sort_order ?? 0),
+      targetSets: r.target_sets != null ? Number(r.target_sets) : undefined,
+      targetRepsMin: r.target_reps_min != null ? Number(r.target_reps_min) : undefined,
+      targetRepsMax: r.target_reps_max != null ? Number(r.target_reps_max) : undefined,
+      sets: Array.isArray(r.workout_sets) ? shapeSets(r.workout_sets as Record<string, unknown>[]) : [],
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/**
+ * The full training record for a day — `workout_sessions` with its exercises
+ * and sets embedded. This is the rich shape the live session screen, history
+ * view and analytics engine (Phases 2–4) read; `sessionsToWorkoutLogs` above
+ * remains the thin bridge the shared streak/target/heatmap engines use.
+ */
+export function shapeSessions(rows: Record<string, unknown>[] | null): WorkoutSession[] {
+  const STATUSES: WorkoutSession["status"][] = ["planned", "in_progress", "completed", "rest", "skipped"];
+  return (rows ?? []).map((s) => {
+    const status = STATUSES.includes(s.status as WorkoutSession["status"])
+      ? (s.status as WorkoutSession["status"])
+      : "in_progress";
+    return {
+      id: String(s.id),
+      date: String(s.session_date),
+      status,
+      planDayId: s.plan_day_id ? String(s.plan_day_id) : undefined,
+      durationSeconds: s.duration_seconds != null ? Number(s.duration_seconds) : undefined,
+      energy: s.energy != null ? Number(s.energy) : undefined,
+      planLabel: s.plan_label_snapshot ? String(s.plan_label_snapshot) : undefined,
+      planFocus: s.plan_focus_snapshot ? String(s.plan_focus_snapshot) : undefined,
+      note: s.note ? String(s.note) : undefined,
+      exercises: Array.isArray(s.workout_session_exercises)
+        ? shapeSessionExercises(s.workout_session_exercises as Record<string, unknown>[])
+        : [],
+    };
+  });
 }
 
 export function shapeJournal(rows: Record<string, unknown>[] | null): JournalEntry[] {

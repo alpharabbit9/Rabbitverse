@@ -58,9 +58,31 @@ export function weekdayMon0(iso: string): number {
   return (dow + 6) % 7;
 }
 
-/** Monday that starts the week containing `iso`. */
-export function startOfWeek(iso: string): string {
-  return addDays(iso, -weekdayMon0(iso));
+/**
+ * Offset of `iso` within a week that begins on `weekStart` (0..6, Mon-based) —
+ * 0 on the week's first day, 6 on its last. With the default `weekStart = 0`
+ * this equals `weekdayMon0(iso)`, so every existing caller is unchanged.
+ */
+export function weekdayFrom(iso: string, weekStart = 0): number {
+  return (weekdayMon0(iso) - weekStart + 7) % 7;
+}
+
+/** First day of the week containing `iso`, for a week that begins on `weekStart`. */
+export function startOfWeek(iso: string, weekStart = 0): string {
+  return addDays(iso, -weekdayFrom(iso, weekStart));
+}
+
+/** Days remaining in the current week (counting today), for a `weekStart`. */
+export function daysLeftInWeek(iso: string, weekStart = 0): number {
+  return 7 - weekdayFrom(iso, weekStart);
+}
+
+/**
+ * The absolute weekday indices (Mon=0…Sun=6) in the order a week beginning on
+ * `weekStart` displays them — e.g. `weekOrder(5)` (Saturday) → [5,6,0,1,2,3,4].
+ */
+export function weekOrder(weekStart = 0): number[] {
+  return Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7);
 }
 
 /** Inclusive list of ISO days from `start` to `end`. */
@@ -91,7 +113,14 @@ export function greeting(tz: string = DEFAULT_TZ, now: Date = new Date()): { tex
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Weekday names indexed by the *absolute* weekday (Mon=0 … Sun=6) that every
+ * stored row uses — pair them with `weekOrder(weekStart)` to render in the
+ * user's own order without touching the underlying numbers.
+ */
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export function shortDate(iso: string): string {
   const d = parseDay(iso);
@@ -102,7 +131,7 @@ export function weekdayShort(iso: string): string {
   return WEEKDAYS[weekdayMon0(iso)];
 }
 
-export { MONTHS, WEEKDAYS };
+export { MONTHS, WEEKDAYS, WEEKDAYS_LONG };
 
 // ---- month / span helpers (pure ISO-day arithmetic, timezone-free) --------
 

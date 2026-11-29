@@ -170,6 +170,61 @@ describe("weekly pace (workouts / check-ins)", () => {
   });
 });
 
+describe("configurable week start", () => {
+  /*
+    TODAY (2026-08-26) is a Wednesday. On a Monday week it is day 3 of 7 with
+    five days left; on a Saturday-start week (weekStart = 5) the week began
+    Sat 2026-08-22 and Wednesday is day 5, with only three days left. Getting
+    this wrong is not cosmetic: the pace warnings and the dashboard's week
+    counter would disagree with each other for anyone who is not Mon-first.
+  */
+
+  it("defaults to Monday when the field is absent, so old callers are unchanged", () => {
+    const withOut = byId(input({ targets: { ...OFF, weeklyWorkouts: 4 } }), "workout-week");
+    const withMon = byId(input({ targets: { ...OFF, weeklyWorkouts: 4 }, weekStart: 0 }), "workout-week");
+    expect(withOut?.detail).toBe(withMon?.detail);
+    expect(withOut?.detail).toContain("5 days left");
+  });
+
+  it("shortens the days left when the week started earlier (Saturday start)", () => {
+    const s = byId(input({ targets: { ...OFF, weeklyWorkouts: 4 }, weekStart: 5 }), "workout-week");
+    expect(s?.level).toBe("over"); // 4 needed, only 3 days left (Wed…Fri)
+    expect(s?.detail).toContain("only 3 days left");
+  });
+
+  it("makes today day one when the week starts today (Wednesday start)", () => {
+    // The same target that goes `over` on a Monday week (6 needed, 5 days left)
+    // is merely tight here, because a Wednesday-start week has all 7 days left.
+    const mon = byId(input({ targets: { ...OFF, weeklyWorkouts: 6 }, weekStart: 0 }), "workout-week");
+    const wed = byId(input({ targets: { ...OFF, weeklyWorkouts: 6 }, weekStart: 2 }), "workout-week");
+    expect(mon?.level).toBe("over");
+    expect(wed?.level).toBe("warn");
+    expect(wed?.detail).toContain("7 days");
+  });
+
+  it("moves which sessions count as this week", () => {
+    // Sun 2026-08-23 is last week on a Mon start, but this week on a Sat start.
+    const logs = [workout("2026-08-23")];
+    const mon = byId(input({ targets: { ...OFF, weeklyWorkouts: 4 }, workoutLogs: logs, weekStart: 0 }), "workout-week");
+    const sat = byId(input({ targets: { ...OFF, weeklyWorkouts: 4 }, workoutLogs: logs, weekStart: 5 }), "workout-week");
+    expect(mon?.detail).toContain("0 of 4 this week");
+    expect(sat?.detail).toContain("1 of 4 this week");
+  });
+
+  it("moves the weekly spend window too", () => {
+    const expenses = [expense("2026-08-23", 900)];
+    const mon = byId(input({ targets: { ...OFF, weeklyExpenseCap: 1000 }, expenses, weekStart: 0 }), "expenses-week");
+    const sat = byId(input({ targets: { ...OFF, weeklyExpenseCap: 1000 }, expenses, weekStart: 5 }), "expenses-week");
+    expect(mon?.level).toBe("ok"); // last week's spend does not count
+    expect(sat?.level).toBe("warn"); // 900 of 1000 already gone
+  });
+
+  it("treats an out-of-range week start as Monday rather than throwing", () => {
+    const s = byId(input({ targets: { ...OFF, weeklyWorkouts: 4 }, weekStart: 99 }), "workout-week");
+    expect(s?.detail).toContain("5 days left");
+  });
+});
+
 describe("projects", () => {
   it("flags a project past its finish date as overdue", () => {
     const s = byId(input({ projects: [project({ targetDate: "2026-08-20" })] }), "project-p1");

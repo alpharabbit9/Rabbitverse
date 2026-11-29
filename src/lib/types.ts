@@ -69,11 +69,22 @@ export interface Expense {
 }
 
 export interface WorkoutPlanDay {
-  weekday: number; // Mon=0 … Sun=6
+  id?: string;
+  planId?: string;
+  weekday: number; // Mon=0 … Sun=6 (absolute; week_start only rotates display)
   label: string;
   focus: string;
+  isRestDay?: boolean;
+  /** Target exercises for this day, when the fetcher embedded them. */
+  exercises?: PlanExercise[];
 }
 
+/**
+ * The day-granular bridge shape the shared engines (aggregate/targets/overview/
+ * profile) consume. In Workout v2 it is *derived* from `workout_sessions` via
+ * `sessionsToWorkoutLogs` — `done` is true only for a `completed` session — so
+ * those engines keep working without knowing about the richer model below.
+ */
 export interface WorkoutLog {
   date: string;
   done: boolean;
@@ -85,6 +96,78 @@ export interface BodyMetric {
   date: string;
   weightKg: number;
   bodyFatPct?: number;
+}
+
+// ---- Workout v2: the rich Plan → Session → Performance model --------------
+
+/** A catalogue entry — a global seed (`user_id` unset) or a personal custom. */
+export interface Exercise {
+  id: string;
+  name: string;
+  category?: string; // 'compound' | 'isolation' | 'cardio' | free label
+  equipment?: string; // 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | …
+  primaryMuscle?: string; // one of the fixed muscle keys
+  secondaryMuscles: string[];
+  defaultRepMin?: number;
+  defaultRepMax?: number;
+  instructions?: string;
+  isCustom: boolean; // true when the user owns it (had a user_id)
+}
+
+export interface WorkoutPlan {
+  id: string;
+  name: string;
+  description?: string;
+  isActive: boolean;
+}
+
+/** A target exercise on a plan day (the template's goal, not what happened). */
+export interface PlanExercise {
+  id: string;
+  exerciseId: string;
+  name: string; // resolved from the library for display
+  sortOrder: number;
+  targetSets?: number;
+  targetRepsMin?: number;
+  targetRepsMax?: number;
+  targetWeight?: number;
+  restSeconds?: number;
+  notes?: string;
+}
+
+export type WorkoutSessionStatus = "planned" | "in_progress" | "completed" | "rest" | "skipped";
+
+export interface WorkoutSet {
+  id: string;
+  setNumber: number;
+  weightKg?: number;
+  reps?: number;
+  rpe?: number;
+  completed: boolean;
+}
+
+export interface SessionExercise {
+  id: string;
+  exerciseId?: string;
+  name: string; // exercise_name_snapshot
+  sortOrder: number;
+  targetSets?: number;
+  targetRepsMin?: number;
+  targetRepsMax?: number;
+  sets: WorkoutSet[];
+}
+
+export interface WorkoutSession {
+  id: string;
+  date: string;
+  status: WorkoutSessionStatus;
+  planDayId?: string;
+  durationSeconds?: number;
+  energy?: number;
+  planLabel?: string;
+  planFocus?: string;
+  note?: string;
+  exercises: SessionExercise[];
 }
 
 export interface JournalEntry {

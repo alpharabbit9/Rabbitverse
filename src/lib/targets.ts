@@ -11,7 +11,8 @@
   Nothing here queries or writes — the read path hands it rows, `saveTargets`
   (settings/actions.ts) does the writing.
 */
-import { daysBetween, endOfMonth, shortDate, startOfMonth, startOfWeek, weekdayMon0 } from "./dates";
+import { daysBetween, daysLeftInWeek, endOfMonth, shortDate, startOfMonth, startOfWeek } from "./dates";
+import { normalizeWeekStart } from "./locale";
 import { money } from "./money";
 import type { Expense, JournalEntry, Project, SectionKey, WorkoutLog } from "./types";
 
@@ -233,19 +234,26 @@ export interface TargetInput {
    */
   expenses?: Expense[];
   workoutLogs?: WorkoutLog[];
+  /**
+   * The user's first day of the week (Mon=0 … Sun=6). Defaults to Monday, which
+   * is what every caller meant before the setting existed — so an omitted value
+   * keeps the old behaviour exactly.
+   */
+  weekStart?: number;
   journal?: JournalEntry[];
   projects?: Project[];
 }
 
 /**
  * Compare every set target against reality. Periods are calendar months and
- * Mon-start weeks in the user's own timezone (`lib/dates.ts`), matching every
- * other window in the app.
+ * weeks starting on the user's chosen day, in their own timezone
+ * (`lib/dates.ts`), matching every other window in the app.
  * Targets the user switched off produce no status at all.
  */
 export function computeTargetStatuses(d: TargetInput): TargetStatus[] {
   const out: TargetStatus[] = [];
   const { today, targets } = d;
+  const ws = normalizeWeekStart(d.weekStart);
   const fmt = moneyFmt(d.currency, d.locale);
 
   if (targets.monthlyExpenseCap) {
@@ -256,23 +264,24 @@ export function computeTargetStatuses(d: TargetInput): TargetStatus[] {
   }
 
   if (targets.weeklyExpenseCap) {
-    const from = startOfWeek(today);
+    const from = startOfWeek(today, ws);
     const spent = (d.expenses ?? []).filter((e) => e.date >= from && e.date <= today).reduce((a, e) => a + e.amount, 0);
-    out.push(spendStatus("expenses-week", "weekly", targets.weeklyExpenseCap, spent, 6 - weekdayMon0(today), fmt));
+    // Days remaining AFTER today (the spend window looks forward, not at today).
+    out.push(spendStatus("expenses-week", "weekly", targets.weeklyExpenseCap, spent, daysLeftInWeek(today, ws) - 1, fmt));
   }
 
-  // Days still available this week, today included (Mon → 7 … Sun → 1).
-  const daysLeftInWeek = 7 - weekdayMon0(today);
-  const weekStart = startOfWeek(today);
+  // Days still available this week, today included (first day → 7 … last → 1).
+  const daysLeft = daysLeftInWeek(today, ws);
+  const weekStart = startOfWeek(today, ws);
 
   if (targets.weeklyWorkouts) {
     const done = (d.workoutLogs ?? []).filter((w) => w.done && w.date >= weekStart && w.date <= today).length;
-    out.push(paceStatus("workout-week", "workout", "workouts", targets.weeklyWorkouts, done, daysLeftInWeek));
+    out.push(paceStatus("workout-week", "workout", "workouts", targets.weeklyWorkouts, done, daysLeft));
   }
 
   if (targets.weeklyCheckIns) {
     const done = new Set((d.journal ?? []).filter((j) => j.date >= weekStart && j.date <= today).map((j) => j.date)).size;
-    out.push(paceStatus("mental-week", "mental", "check-ins", targets.weeklyCheckIns, done, daysLeftInWeek));
+    out.push(paceStatus("mental-week", "mental", "check-ins", targets.weeklyCheckIns, done, daysLeft));
   }
 
   for (const p of d.projects ?? []) {

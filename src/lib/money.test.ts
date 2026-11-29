@@ -78,15 +78,17 @@ describe("validation and normalisation", () => {
   });
 
   it("normalises a whole context, so a junk DB row can't break a page", () => {
-    expect(normalizeLocaleContext({ tz: "Europe/Berlin", currency: "eur", locale: "de" })).toEqual({
+    expect(normalizeLocaleContext({ tz: "Europe/Berlin", currency: "eur", locale: "de", weekStart: 3 })).toEqual({
       tz: "Europe/Berlin",
       currency: "EUR",
       locale: "de",
+      weekStart: 3,
     });
-    expect(normalizeLocaleContext({ tz: null, currency: undefined, locale: 7 })).toEqual({
+    expect(normalizeLocaleContext({ tz: null, currency: undefined, locale: 7, weekStart: 9 })).toEqual({
       tz: "Asia/Dhaka",
       currency: "BDT",
       locale: "en",
+      weekStart: 0,
     });
   });
 });

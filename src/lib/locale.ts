@@ -17,13 +17,22 @@ export interface LocaleContext {
   currency: string;
   /** BCP-47 language tag, for number and date grouping. */
   locale: string;
+  /** First day of the user's week, 0 = Monday … 6 = Sunday (absolute weekday). */
+  weekStart: number;
 }
 
 export const DEFAULT_LOCALE_CONTEXT: LocaleContext = {
   tz: DEFAULT_TZ,
   currency: DEFAULT_CURRENCY,
   locale: DEFAULT_APP_LOCALE,
+  weekStart: 0,
 };
+
+/** Coerce anything to a valid absolute weekday (0..6), falling back to Monday. */
+export function normalizeWeekStart(value: unknown): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? n : 0;
+}
 
 /** Whether `tz` is an IANA zone this runtime knows. */
 export function isValidTimeZone(tz: unknown): tz is string {
@@ -62,6 +71,7 @@ export function normalizeLocaleContext(input: Partial<Record<keyof LocaleContext
     tz: normalizeTimeZone(input.tz),
     currency: normalizeCurrency(input.currency),
     locale: normalizeLocale(input.locale),
+    weekStart: normalizeWeekStart(input.weekStart),
   };
 }
 

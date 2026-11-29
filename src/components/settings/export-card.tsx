@@ -11,7 +11,7 @@ import { Icon } from "@/components/icon";
 
 const CSV_TABLES: { table: string; label: string }[] = [
   { table: "expenses", label: "Expenses" },
-  { table: "workout_logs", label: "Workouts" },
+  { table: "workout_sessions", label: "Workouts" },
   { table: "body_metrics", label: "Body stats" },
   { table: "journal_entries", label: "Journal" },
   { table: "projects", label: "Projects" },

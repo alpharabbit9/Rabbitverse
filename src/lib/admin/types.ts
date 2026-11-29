@@ -23,6 +23,7 @@ export interface AdminCounts {
   commits: number;
   workouts: number;
   planDays: number;
+  sets: number;
   bodyMetrics: number;
   journal: number;
   devices: number;
@@ -51,12 +52,13 @@ export const COUNT_COLUMNS: {
 }[] = [
   { key: "expenses", column: "n_expenses", label: "Exp", title: "Expenses logged", noun: ["expense", "expenses"], primary: true },
   { key: "journal", column: "n_journal_entries", label: "Jrnl", title: "Journal entries", noun: ["journal entry", "journal entries"], primary: true },
-  { key: "workouts", column: "n_workout_logs", label: "Wkt", title: "Workout logs", noun: ["workout log", "workout logs"], primary: true },
+  { key: "workouts", column: "n_workout_sessions", label: "Wkt", title: "Workout sessions", noun: ["workout session", "workout sessions"], primary: true },
   { key: "projects", column: "n_projects", label: "Proj", title: "Projects", noun: ["project", "projects"], primary: true },
   { key: "commits", column: "n_project_logs", label: "Cmt", title: "Project updates (commits)", noun: ["project update", "project updates"] },
   { key: "tasks", column: "n_project_tasks", label: "Task", title: "Project milestones", noun: ["milestone", "milestones"] },
   { key: "categories", column: "n_expense_categories", label: "Cat", title: "Spend categories", noun: ["spend category", "spend categories"] },
   { key: "planDays", column: "n_workout_plan_days", label: "Plan", title: "Workout plan days", noun: ["plan day", "plan days"] },
+  { key: "sets", column: "n_workout_sets", label: "Sets", title: "Sets logged", noun: ["set", "sets"] },
   { key: "bodyMetrics", column: "n_body_metrics", label: "Body", title: "Weight / body-fat entries", noun: ["body measurement", "body measurements"] },
   { key: "devices", column: "n_push_subscriptions", label: "Dev", title: "Push-subscribed devices", noun: ["subscribed device", "subscribed devices"] },
 ];
@@ -69,6 +71,7 @@ export const EMPTY_COUNTS: AdminCounts = {
   commits: 0,
   workouts: 0,
   planDays: 0,
+  sets: 0,
   bodyMetrics: 0,
   journal: 0,
   devices: 0,

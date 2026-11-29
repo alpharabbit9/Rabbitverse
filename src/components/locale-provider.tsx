@@ -25,8 +25,8 @@ export function LocaleProvider({
   // The object identity would otherwise change on every layout render and
   // re-render every consumer.
   const stable = useMemo<LocaleContext>(
-    () => ({ tz: value.tz, currency: value.currency, locale: value.locale }),
-    [value.tz, value.currency, value.locale],
+    () => ({ tz: value.tz, currency: value.currency, locale: value.locale, weekStart: value.weekStart }),
+    [value.tz, value.currency, value.locale, value.weekStart],
   );
   return <LocaleCtx.Provider value={stable}>{children}</LocaleCtx.Provider>;
 }

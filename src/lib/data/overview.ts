@@ -21,11 +21,11 @@ import { computeTargetStatuses, worstLevel, type TargetStatus } from "@/lib/targ
 import {
   HEATMAP_DAYS,
   WEEKLY_BUDGET,
+  sessionsToWorkoutLogs,
   shapeBodyMetrics,
   shapeExpenses,
   shapeJournal,
   shapeProjects,
-  shapeWorkoutLogs,
 } from "@/lib/data/shared";
 import type {
   BodyMetric,
@@ -85,13 +85,17 @@ const getSignalRows = cache(async (today: string): Promise<SignalData> => {
       supabase.from("expenses").select("id,spent_at,amount,note,category_id").gte("spent_at", start).order("spent_at"),
       supabase.from("projects").select("*").order("status").order("created_at"),
       supabase.from("project_logs").select("log_date").gte("log_date", start),
-      supabase.from("workout_logs").select("log_date,done,plan_label,note").gte("log_date", start).order("log_date"),
+      supabase
+        .from("workout_sessions")
+        .select("session_date,status,plan_label_snapshot,note")
+        .gte("session_date", start)
+        .order("session_date"),
       supabase.from("journal_entries").select("id,entry_date,mood,body").gte("entry_date", start).order("entry_date"),
     ]);
 
   const expenses = shapeExpenses(expRows);
   const projects = shapeProjects(projRows);
-  const workoutLogs = shapeWorkoutLogs(woRows);
+  const workoutLogs = sessionsToWorkoutLogs(woRows);
   const journal = shapeJournal(jrnRows);
 
   const byDate = new Map<string, Partial<SectionCounts>>();
@@ -138,7 +142,9 @@ export async function getOverviewData(today: string): Promise<OverviewData> {
     user?.user?.email?.split("@")[0] ||
     "Friend";
 
-  const weekStart = startOfWeek(today);
+  // The user's own week, not a hardcoded Monday — this number sits beside the
+  // weekly target status, which now reads the same setting.
+  const weekStart = startOfWeek(today, locale.weekStart);
   const weekSpend = expenses.filter((e) => e.date >= weekStart && e.date <= today).reduce((a, e) => a + e.amount, 0);
   const deltaVsLastWeek = score - (lifeTrend[lifeTrend.length - 8]?.value ?? score);
   const todayActivity = activity.find((a) => a.date === today);

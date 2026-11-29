@@ -101,26 +101,31 @@ export async function saveTargets(input: Partial<Record<keyof Targets, unknown>>
 }
 
 /**
- * Save the user's timezone / currency / language tag.
+ * Save the user's timezone / currency / language tag / week start.
  *
- * Both values are validated against the runtime's own ICU data rather than a
+ * The first three are validated against the runtime's own ICU data rather than a
  * hand-kept list, so anything `Intl` can format is accepted and anything it
  * can't is refused before it reaches the column.
  *
  * Changing the timezone does **not** rewrite history: stored dates are
  * already-committed ISO day strings, and re-bucketing them would silently move
  * entries between days. The new zone applies from the next log onward.
+ *
+ * `weekStart` is the same kind of promise: weekdays are stored absolutely
+ * (Mon=0…Sun=6) everywhere, so this only rotates display order and moves where
+ * the "this week" window begins. Nothing already logged moves.
  */
 export async function saveLocale(input: {
   timezone?: unknown;
   currency?: unknown;
   locale?: unknown;
+  weekStart?: unknown;
 }): Promise<ActionResult> {
   const { supabase, user } = await requireUser();
   if (!user) return { ok: false, error: "Please sign in first." };
   if (!input || typeof input !== "object") return { ok: false, error: "Nothing to save." };
 
-  const patch: Record<string, string> = {};
+  const patch: Record<string, string | number> = {};
   if (input.timezone !== undefined) {
     if (!isValidTimeZone(input.timezone)) return { ok: false, error: "That isn't a timezone I know." };
     patch.timezone = input.timezone;
@@ -133,14 +138,30 @@ export async function saveLocale(input: {
     if (!isValidLocale(input.locale)) return { ok: false, error: "That isn't a language tag I know." };
     patch.locale = input.locale;
   }
+  if (input.weekStart !== undefined) {
+    // Mirrors the column's own `user_profiles_week_start_chk` (0–6).
+    const n = Number(input.weekStart);
+    if (!Number.isInteger(n) || n < 0 || n > 6) return { ok: false, error: "Pick a day of the week." };
+    patch.week_start = n;
+  }
   if (!Object.keys(patch).length) return { ok: true, error: null };
 
   const { error } = await supabase.from("user_profiles").update(patch).eq("id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  // Timezone changes what "today" means and currency changes every amount, so
-  // every dashboard has to be rebuilt.
-  for (const path of ["/settings", "/", "/expenses", "/workout", "/projects", "/mental-health", "/quick-add"]) {
+  // Timezone changes what "today" means, currency changes every amount and the
+  // week start moves every "this week" window, so every dashboard is rebuilt.
+  for (const path of [
+    "/settings",
+    "/",
+    "/expenses",
+    "/workout",
+    "/workout/plan",
+    "/workout/history",
+    "/projects",
+    "/mental-health",
+    "/quick-add",
+  ]) {
     revalidatePath(path);
   }
   return { ok: true, error: null };
@@ -286,7 +307,7 @@ export async function deleteCategory(id: unknown): Promise<ActionResult> {
 /**
  * Backfill the default categories and workout plan for an account whose signup
  * trigger seeded neither. The seeds live in a swallow-all exception block in
- * `handle_new_user()` (migration 0004) precisely so a seed failure can never
+ * `handle_new_user()` (migration 0011) precisely so a seed failure can never
  * cost somebody their account — this is the recovery path for that case.
  * Idempotent: it does nothing when either set already exists.
  */
@@ -296,7 +317,7 @@ export async function seedProfileDefaults(): Promise<ActionResult> {
 
   const [{ count: catCount }, { count: planCount }] = await Promise.all([
     supabase.from("expense_categories").select("id", { count: "exact", head: true }),
-    supabase.from("workout_plan_days").select("id", { count: "exact", head: true }),
+    supabase.from("workout_plans").select("id", { count: "exact", head: true }),
   ]);
 
   if (!catCount) {
@@ -306,10 +327,18 @@ export async function seedProfileDefaults(): Promise<ActionResult> {
     if (error) return { ok: false, error: error.message };
   }
   if (!planCount) {
-    const { error } = await supabase
-      .from("workout_plan_days")
-      .insert(DEFAULT_PLAN.map((d) => ({ ...d, user_id: user.id })));
-    if (error) return { ok: false, error: error.message };
+    const { data: plan, error: planErr } = await supabase
+      .from("workout_plans")
+      .insert({ user_id: user.id, name: "My Plan", is_active: true })
+      .select("id")
+      .maybeSingle();
+    if (planErr) return { ok: false, error: planErr.message };
+    if (plan?.id) {
+      const { error } = await supabase
+        .from("workout_plan_days")
+        .insert(DEFAULT_PLAN.map((d) => ({ ...d, user_id: user.id, plan_id: plan.id })));
+      if (error) return { ok: false, error: error.message };
+    }
   }
 
   revalidatePath("/settings");
@@ -318,7 +347,7 @@ export async function seedProfileDefaults(): Promise<ActionResult> {
   return { ok: true, error: null };
 }
 
-/** Mirrors the seeds in migration 0004's `handle_new_user()`. */
+/** Mirrors the seeds in migration 0011's `handle_new_user()`. */
 const DEFAULT_CATEGORIES = [
   { name: "Food", color: "var(--accent-mint)", icon: "Utensils" },
   { name: "Transport", color: "var(--accent-blue)", icon: "Bus" },
@@ -329,11 +358,11 @@ const DEFAULT_CATEGORIES = [
 ];
 
 const DEFAULT_PLAN = [
-  { weekday: 0, label: "Push", focus: "Chest · Shoulders · Triceps" },
-  { weekday: 1, label: "Pull", focus: "Back · Biceps" },
-  { weekday: 2, label: "Legs", focus: "Quads · Hamstrings · Calves" },
-  { weekday: 3, label: "Rest", focus: "Mobility & stretching" },
-  { weekday: 4, label: "Upper", focus: "Chest · Back" },
-  { weekday: 5, label: "Cardio", focus: "Run · Core" },
-  { weekday: 6, label: "Rest", focus: "Recovery walk" },
+  { weekday: 0, label: "Push", focus: "Chest · Shoulders · Triceps", is_rest_day: false },
+  { weekday: 1, label: "Pull", focus: "Back · Biceps", is_rest_day: false },
+  { weekday: 2, label: "Legs", focus: "Quads · Hamstrings · Calves", is_rest_day: false },
+  { weekday: 3, label: "Rest", focus: "Mobility & stretching", is_rest_day: true },
+  { weekday: 4, label: "Upper", focus: "Chest · Back", is_rest_day: false },
+  { weekday: 5, label: "Cardio", focus: "Run · Core", is_rest_day: false },
+  { weekday: 6, label: "Rest", focus: "Recovery walk", is_rest_day: true },
 ];

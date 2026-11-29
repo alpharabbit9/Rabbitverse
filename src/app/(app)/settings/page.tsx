@@ -47,7 +47,7 @@ export default async function SettingsPage() {
     : { name: sampleProfile.name, email: null, avatarUrl: null, level: sampleProfile.level, streakDays: sampleProfile.streakDays, xp: 0, xpToNext: 1 };
   const reminderTime = isSupabaseConfigured ? await getReminderTime() : "21:00";
   const targets = isSupabaseConfigured ? await getTargets() : DEFAULT_TARGETS;
-  const { tz, currency } = await getLocaleContext();
+  const { tz, currency, weekStart } = await getLocaleContext();
   const session = await getSession();
   const mascot = session?.mascot ?? DEFAULT_MASCOT;
   const categories = isSupabaseConfigured ? await getCategories() : sampleCategories;
@@ -82,7 +82,7 @@ export default async function SettingsPage() {
 
         <Panel title="Preferences" subtitle="Where and in what you're logging">
           {isSupabaseConfigured ? (
-            <LocaleCard timezone={tz} currency={currency} />
+            <LocaleCard timezone={tz} currency={currency} weekStart={weekStart} />
           ) : (
             <>
               <Row label="Currency" value={`${currencySymbol(currency)} ${currency}`} />
