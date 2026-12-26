@@ -405,6 +405,9 @@ art. **Now present (V4.0 Phase I):** `.github/workflows/ci.yml` — lint + test 
   near-perfect = jumping. `MascotMoment` puts the user's own mascot in guides, empty lists, AI waits and finished
   projects. Also the 3D login planet, the moon scene, 404, error and offline (cached by `sw.js`). `proxy.ts` lets
   `/mascot/` load signed-out. The other five species are still code-drawn heads; the logo is unchanged.
+- **README + CI:** README rewritten around new screenshots (`docs/screenshots/`, taken from sample data). CI passes for
+  the first time: `package-lock.json` lacked two `@emnapi` packages that npm 10 insists on. When dependencies change,
+  check with `npx npm@10 ci --dry-run`. Still open: `npm audit` lists 20 warnings (3 critical), not yet reviewed.
 - **Known:** the milestone "in progress" status chosen at creation isn't shown on the detail page; the
   Overview trend ignores the per-user week start.
 - **Left:** Workout session screen, history, AI Coach; Upstash keys; reminders deploy; the human checklist.

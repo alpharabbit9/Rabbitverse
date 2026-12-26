@@ -1,79 +1,180 @@
-# Rabbit Verse 🐇
+<div align="center">
 
-A **multi-user life-tracking PWA** — a calm "life operating system" that turns four life
-areas into visible trends, a GitHub-style activity heatmap, and a combined dashboard with a code-drawn
-mascot (six species, your pick) that reacts to your progress.
+<img src="public/mascot/run.webp" alt="The Rabbit Verse rabbit, running in a blue hoodie" width="150">
 
-Four sections: **Projects · Workout · Expenses · Mental Health**, plus an **All** dashboard.
-Dark by default, premium and animated. Anyone can hold an account — email + password or Google — with
-every row scoped to its owner by Row-Level Security, an AI "type what I did" box, and an owner-only
-admin panel for moderation and the signup gate.
+# Rabbit Verse
 
-> **Status:** feature-complete through V4.0 Part 1 in code. Supabase auth + real data are wired
-> end-to-end; the app still **defaults to demo mode** (deterministic sample data) until Supabase keys
-> are set and `NEXT_PUBLIC_DEMO_MODE=false`. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for exactly
-> what's done and what's next.
+**See your life. Not just live it.**
 
-## Docs
+One calm place for your projects, workouts, spending and mood,<br>
+with an AI that does the typing and a rabbit that reacts to how your day is going.
 
-- **[`PROJECT_STATUS.md`](PROJECT_STATUS.md)** — plan + progress tracker; what's done, what's next, session log. **Start here.**
-- **[`design.md`](design.md)** — design system: philosophy, themes, colors.
-- **[`AGENTS.md`](AGENTS.md)** — contributor note: this repo uses a modified Next.js — read the guides in `node_modules/next/dist/docs/` before writing code.
+[![CI](https://github.com/alpharabbit9/Rabbitverse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alpharabbit9/Rabbitverse/actions/workflows/ci.yml)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)
+![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind-4-38bdf8?logo=tailwindcss&logoColor=white)
 
-## Tech stack
+### [Open the live app →](https://rabbitverse.vercel.app)
 
-Next.js 16.2 (App Router, Turbopack) · React 19.2 · Tailwind CSS v4 + shadcn/ui · `motion` v12 ·
-Recharts 3.10 · Supabase (Postgres + RLS + email/Google auth) · Groq (AI parsing + Whisper) ·
-Upstash Redis (rate-limit guardrails) · `sonner` · `next-themes`. Free tiers only.
+No sign-up needed: choose the demo account on the login page.
 
-## Getting started
+</div>
+
+![Overview: greeting, streak, targets that need attention, and the running rabbit](docs/screenshots/overview.webp)
+
+## What it does
+
+Most trackers cover one part of life. Rabbit Verse puts four side by side and turns them into one
+**Life Score**, so you can see what is going well and what needs a push.
+
+| | Section | What you get |
+| --- | --- | --- |
+| 🚀 | **Projects** | An idea in plain words becomes a plan with features and milestones. Add a cover image, log updates, watch progress. |
+| 🏋️ | **Workout** | A weekly plan, done/rest tracking, training volume, body weight and BMI. |
+| 💸 | **Expenses** | Quick logging, your own categories, monthly history, and weekly or monthly caps that warn you. |
+| 🧠 | **Mental Health** | A 1–5 mood check-in, a private journal, and a mood trend. |
+
+## A look around
+
+### Your life as a small planet
+
+Each moon is one area of your life. The better it is going, the bigger and brighter it gets, and
+"Best next move" suggests one thing to do now.
+
+![A 3D planet with four moons, the Life Score and the best next move](docs/screenshots/verse.webp)
+
+### Say it in one sentence
+
+Type or speak something like *"spent 450 on lunch, did legs, feeling good 4/5"*. The AI sorts it into the
+right sections, and you check it before anything is saved.
+
+![Log Activity, with the AI text box above the manual forms](docs/screenshots/log-activity.webp)
+
+### Turn an idea into a project
+
+One sentence is enough. The AI drafts a summary, the problem, features and milestones, and you edit or
+approve them.
+
+| Describe it | Track it |
+| --- | --- |
+| ![Create project form](docs/screenshots/create-project.webp) | ![Project page with progress, milestones and dates](docs/screenshots/project-detail.webp) |
+
+### Every section
+
+| Projects | Workout |
+| --- | --- |
+| ![Project cards with progress rings](docs/screenshots/projects.webp) | ![Workout dashboard](docs/screenshots/workout.webp) |
+| **Expenses** | **Mental Health** |
+| ![Spending trend and categories](docs/screenshots/expenses.webp) | ![Mood trend and journal](docs/screenshots/mental-health.webp) |
+
+### On your phone
+
+Rabbit Verse is a PWA, so you can add it to your home screen and use it like an app.
+
+![Overview, Projects, Workout and Expenses on a phone](docs/screenshots/phones.webp)
+
+### Dark, light, and a rabbit under the moon
+
+| Light theme | The end of the page |
+| --- | --- |
+| ![Overview in the light theme](docs/screenshots/overview-light.webp) | ![Activity heatmap above the rabbit watching the moon](docs/screenshots/moon.webp) |
+
+<sub>Screenshots use the app's built-in sample data.</sub>
+
+## Meet the rabbit
+
+The rabbit's pose tells you how the day is going before you read a number.
+
+| <img src="public/mascot/run.webp" height="110" alt="Running"> | <img src="public/mascot/front.webp" height="110" alt="Standing"> | <img src="public/mascot/sit.webp" height="110" alt="Sitting"> | <img src="public/mascot/tired.webp" height="110" alt="Tired"> | <img src="public/mascot/gaze.webp" height="110" alt="Watching the moon"> |
+| :---: | :---: | :---: | :---: | :---: |
+| A strong day | Some progress | Nothing logged yet | A target slipped | End of the page |
+
+You can pick a fox, wolf, owl, cat or dragon instead. All movement respects your device's
+reduced-motion setting, and the background can be switched off in Settings.
+
+## Also inside
+
+- **Streaks and a yearly heatmap**, counted in your own timezone.
+- **Honest records:** you can log today and yesterday; older days are locked to new entries.
+- **Your data stays yours:** every row is protected by Row-Level Security, and you can export everything as JSON or CSV.
+- **Admin panel** for the owner: accounts, invites, sign-up mode and an audit log. It shows counts, never anyone's content.
+- **Works without AI:** if the AI is busy or not set up, a built-in parser takes over.
+
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 20 or newer.
 
 ```bash
+git clone https://github.com/alpharabbit9/Rabbitverse.git
+cd Rabbitverse
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The UI is fully interactive on sample data —
-no environment variables or database needed. To run against real data, complete
-[`SUPABASE_SETUP.md`](SUPABASE_SETUP.md) and set `NEXT_PUBLIC_DEMO_MODE=false`.
+Open [http://localhost:3000](http://localhost:3000). With no keys set, the app runs on sample data, so you
+can explore every screen without a database.
 
-### Scripts
-
-| Command | Description |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
-| `npm run start` | Serve the production build |
+| `npm run dev` | Start the development server |
+| `npm run build` / `npm run start` | Build and serve the production version |
+| `npm test` | Run the unit tests (Vitest) |
 | `npm run lint` | Run ESLint |
+| `npm run demo:seed` | **Reset** the shared demo account to fresh sample data |
 
-## Deploy to Vercel
+### Use real accounts and data
 
-The app is zero-config on Vercel — it auto-detects Next.js, and thanks to the demo-mode
-fallback it **builds and runs even with no environment variables** (it just serves sample data).
+1. Create a free [Supabase](https://supabase.com) project and follow [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
+   Run **every** file in [`supabase/migrations`](supabase/migrations), in number order.
+2. Copy `.env.local.example` to `.env.local` and fill in what you need:
 
-1. Push this repo to GitHub, then **Import** it in Vercel (Framework preset: Next.js — auto-detected).
-2. Deploy. That first deploy already works in demo mode.
-3. To enable private sign-in + real data, first complete [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md),
-   then add these in **Vercel → Project → Settings → Environment Variables**:
+| Variable | Needed for |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Sign-in and saved data |
+| `NEXT_PUBLIC_SITE_URL` | Correct redirects after Google sign-in |
+| `GROQ_API_KEY` | AI logging, project planning and voice ([free key](https://console.groq.com/keys)) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin changes. It bypasses all row security: keep it server-only, never `NEXT_PUBLIC_` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Push reminders |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | AI rate limits. Set these before opening sign-up to the public |
 
-   | Variable | Required | Notes |
-   | --- | --- | --- |
-   | `NEXT_PUBLIC_SUPABASE_URL` | for auth | Supabase → Project Settings → API |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | for auth | Supabase → Project Settings → API (anon public) |
-   | `SUPABASE_SERVICE_ROLE_KEY` | for the admin panel | Supabase → Project Settings → API (`service_role`). Bypasses RLS — server-only, never `NEXT_PUBLIC_`. Without it `/admin` is read-only. |
-   | `NEXT_PUBLIC_SITE_URL` | recommended | Your canonical URL, e.g. `https://rabbit-verse.vercel.app` — used for the OAuth redirect |
-   | `GROQ_API_KEY` | for the AI box | Free key from [console.groq.com/keys](https://console.groq.com/keys). Powers the "type what I did" parser + voice transcription; without it the box falls back to an offline parser and the mic is hidden. |
-   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | for reminders | VAPID **public** key (`npx web-push generate-vapid-keys`); the private key is an Edge Function secret. Without it the reminders toggle shows "not configured". |
-   | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | before public signup | Upstash Redis REST creds — per-user rate limits + a daily circuit breaker on the shared Groq key. Unset ⇒ every guardrail fails open (no-op). See `SUPABASE_SETUP.md` §7. |
+### Deploy
 
-4. Add your production URL to the **Supabase redirect list** and **Google authorized redirect URIs**
-   (see `SUPABASE_SETUP.md` §3), then redeploy so the new env vars take effect.
+Import the repo in [Vercel](https://vercel.com/new) and add the same variables under **Settings →
+Environment Variables**. Then add your live URL to the redirect lists in Supabase and Google
+([setup guide, step 3](SUPABASE_SETUP.md)).
 
-> Without the Supabase vars the deployment stays in demo mode — no error, just sample data.
+## How it is built
 
-## Conventions
+```mermaid
+flowchart LR
+  U[Browser / PWA] --> N[Next.js 16 on Vercel]
+  N -->|your session, RLS| S[(Supabase<br>Postgres · Auth · Storage)]
+  N -->|text and voice| G[Groq AI]
+  N -.->|rate limits| R[(Upstash Redis)]
+```
 
-- All "today/yesterday", streaks, and heatmap buckets are computed in **each user's own timezone**
-  (default Asia/Dhaka), set in Settings.
-- Backfill window is **today + yesterday only**, then locked.
-- Currency is **per-user** (default ৳ BDT), set in Settings. UI copy is English only.
+| Layer | Tools |
+| --- | --- |
+| App | Next.js 16 (App Router, Server Actions), React 19, TypeScript, Zod |
+| Interface | Tailwind CSS 4, Motion, Recharts, Three.js with React Three Fiber |
+| Data | Supabase: Postgres, Auth, Storage, Row-Level Security |
+| AI | Groq: `gpt-oss-120b` with a smaller fallback model, Whisper for voice |
+| Quality | Vitest, ESLint, and GitHub Actions on every push to `main` and every pull request |
+
+```text
+src/app          pages, server actions and API routes
+src/components   interface: mascot, scene, three, charts, projects…
+src/lib          logic with tests: dates, life score, targets, AI, data access
+supabase         database migrations and the reminders function
+```
+
+## What's next
+
+- [ ] Live workout session screen and workout history
+- [ ] AI Coach
+- [ ] Turn on push reminders in production
+
+Progress is tracked in [`PROJECT_STATUS.md`](PROJECT_STATUS.md), and the visual rules live in
+[`design.md`](design.md). **Contributing?** Read [`AGENTS.md`](AGENTS.md) first: this version of Next.js
+differs from older ones.
