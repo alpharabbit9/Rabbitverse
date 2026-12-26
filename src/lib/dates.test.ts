@@ -63,8 +63,16 @@ describe("greeting", () => {
   it("reads the clock where the user is", () => {
     const at = new Date("2026-08-26T20:00:00Z");
     expect(greeting("Asia/Dhaka", at).text).toBe("Good night"); // 02:00
-    expect(greeting("Europe/London", at).text).toBe("Good evening"); // 21:00
+    expect(greeting("Europe/London", at).text).toBe("Good night"); // 21:00
     expect(greeting("America/Los_Angeles", at).text).toBe("Good afternoon"); // 13:00
+  });
+
+  it("changes at 5, 12, 17 and 20", () => {
+    const say = (hour: number) => greeting("UTC", new Date(Date.UTC(2026, 7, 26, hour))).text;
+    expect([4, 5, 11, 12, 16, 17, 19, 20, 23, 0].map(say)).toEqual([
+      "Good night", "Good morning", "Good morning", "Good afternoon", "Good afternoon",
+      "Good evening", "Good evening", "Good night", "Good night", "Good night",
+    ]);
   });
 });
 

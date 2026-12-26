@@ -11,12 +11,13 @@
 
   Bump CACHE_VERSION to force old caches out on the next activate.
 */
-const CACHE_VERSION = "rv-v1";
+const CACHE_VERSION = "rv-v2";
 const OFFLINE_URL = "/offline";
+const OFFLINE_ART = "/mascot/tired.webp"; // the rabbit on that page
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: "reload" })).catch(() => {})),
+    caches.open(CACHE_VERSION).then((cache) => Promise.all([OFFLINE_URL, OFFLINE_ART].map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => {})))),
   );
   self.skipWaiting();
 });
@@ -35,6 +36,10 @@ self.addEventListener("activate", (event) => {
 // Everything else falls straight through to the network (no stale asset caching).
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  if (req.method === "GET" && new URL(req.url).pathname === OFFLINE_ART) {
+    event.respondWith(fetch(req).catch(async () => (await caches.match(OFFLINE_ART)) ?? Response.error()));
+    return;
+  }
   if (req.method !== "GET" || req.mode !== "navigate") return;
   event.respondWith(
     fetch(req).catch(async () => {

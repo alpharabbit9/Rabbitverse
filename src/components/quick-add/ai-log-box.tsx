@@ -10,9 +10,11 @@
   re-validated server-side before it reaches a write path.
 */
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
+import { POSES } from "@/components/mascot/poses";
+import { MascotMoment } from "@/components/mascot/moment";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { GenerateButton } from "@/components/ui/generate-button";
@@ -120,6 +122,11 @@ export function AiLogBox({
   });
 
   const micAvailable = voiceReady && supported;
+  // Fetch the running pose early, so the rabbit sets off the moment you submit.
+  useEffect(() => {
+    new Image().src = POSES.run.src;
+  }, []);
+
   const busy = parsing || saving || recording || transcribing;
 
   const onMic = () => {
@@ -219,6 +226,10 @@ export function AiLogBox({
             <h2 className="text-sm font-semibold">Tell Rabbit what you did</h2>
             <p className="text-xs text-fg-secondary">One sentence — it sorts itself into the right sections.</p>
           </div>
+          {/* Listens while you write, runs while the AI reads. */}
+          <span className="-my-2 ml-auto">
+            <MascotMoment state={parsing || transcribing ? "running" : "walking"} pose={parsing || transcribing ? "run" : "sit"} size={68} />
+          </span>
         </div>
 
         <textarea

@@ -3,6 +3,7 @@ import {
   blueprintSchema,
   buildBlueprintPrompt,
   demoBlueprint,
+  parseBlueprint,
   segments,
   tidy,
   toDraft,
@@ -20,6 +21,10 @@ const VALID: Blueprint = {
   keyFeatures: ["Unified dashboard", "Goal and habit management"],
   problems: ["Users juggle multiple apps with no connection"],
   milestones: [{ title: "Project Setup & Planning", description: "Define the scope.", status: "planned" }],
+  category: "Personal Growth",
+  type: "Web App",
+  tags: ["Web"],
+  estimatedWeeks: 6,
 };
 
 // ---- schema -----------------------------------------------------------------
@@ -193,5 +198,46 @@ describe("validateCreatePayload", () => {
 
   it("rejects a blueprint with neither features nor problems", () => {
     expect(validateCreatePayload({ ...full, keyFeatures: [], problems: [] })).toMatch(/feature or problem/i);
+  });
+});
+
+describe("parseBlueprint", () => {
+  it("keeps a well-formed answer as it is", () => {
+    expect(parseBlueprint(VALID)).toEqual(VALID);
+  });
+
+  it("shortens over-long text instead of rejecting the answer", () => {
+    const out = parseBlueprint({ ...VALID, idea: "word ".repeat(400), keyFeatures: ["feature ".repeat(60)] });
+    expect(out?.idea.length).toBeLessThanOrEqual(1000);
+    expect(out?.keyFeatures[0].length).toBeLessThanOrEqual(200);
+  });
+
+  it("drops rows past the limit", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ title: `Step ${i}`, description: "", status: "planned" }));
+    expect(parseBlueprint({ ...VALID, milestones: many })?.milestones).toHaveLength(12);
+  });
+
+  it("unwraps a nested answer and object-shaped lists", () => {
+    const out = parseBlueprint({
+      blueprint: { ...VALID, keyFeatures: [{ title: "Dashboard" }], milestones: ["Set up", { name: "Launch" }] },
+    });
+    expect(out?.keyFeatures).toEqual(["Dashboard"]);
+    expect(out?.milestones.map((m) => m.title)).toEqual(["Set up", "Launch"]);
+  });
+
+  it("treats the extra details as optional", () => {
+    const out = parseBlueprint({ ...VALID, category: null, type: undefined, tags: "Web", estimatedWeeks: "soon" });
+    expect(out).toMatchObject({ category: "", type: "", tags: [], estimatedWeeks: null });
+  });
+
+  it("keeps only preset tags, whatever the casing", () => {
+    expect(parseBlueprint({ ...VALID, tags: ["mobile", "Blockchain", "MOBILE"] })?.tags).toEqual(["Mobile"]);
+  });
+
+  it("refuses an answer with nothing usable in it", () => {
+    expect(parseBlueprint(null)).toBeNull();
+    expect(parseBlueprint({ ...VALID, idea: "" })).toBeNull();
+    expect(parseBlueprint({ ...VALID, milestones: [] })).toBeNull();
+    expect(parseBlueprint({ ...VALID, keyFeatures: [], problems: [] })).toBeNull();
   });
 });

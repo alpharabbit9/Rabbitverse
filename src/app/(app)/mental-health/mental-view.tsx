@@ -3,6 +3,7 @@
 import { addDays, shortDate } from "@/lib/dates";
 import type { DayActivity, JournalEntry } from "@/lib/types";
 import type { TargetStatus } from "@/lib/targets";
+import { PageGuide } from "@/components/guide/page-guide";
 import { TargetWarnings } from "@/components/dashboard/target-warning";
 import { Panel } from "@/components/dashboard/panel";
 import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap";
@@ -47,6 +48,8 @@ export function MentalView({
           {journal.length} reflection{journal.length === 1 ? "" : "s"}
         </p>
       </header>
+
+      <PageGuide page="mental" />
 
       <TargetWarnings statuses={statuses} />
 

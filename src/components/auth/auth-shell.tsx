@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
+import { LivingBackground } from "@/components/scene/living-background";
 import { Button } from "@/components/ui/button";
 
 /*
@@ -20,12 +21,15 @@ export const authInputCls =
   "disabled:opacity-60";
 
 export function AuthShell({
+  hero,
   tagline,
   message,
   error,
   children,
   footer,
 }: {
+  /** Replaces the logo tile; receives it, to use as a loading or no-WebGL state. */
+  hero?: (logo: React.ReactNode) => React.ReactNode;
   /** Rotating phrases (login) or a single fixed line. */
   tagline?: React.ReactNode;
   /** A success/info note, shown above the card. */
@@ -34,8 +38,26 @@ export function AuthShell({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const logo = (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.6, delay: 0.05, ease: "easeOut" }}
+      className="relative mx-auto grid size-24 place-items-center"
+    >
+      <span className="absolute inset-0 rounded-[28px] bg-gradient-to-br from-accent-purple/50 to-accent-blue/40 blur-2xl" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo-mark.png"
+        alt="Rabbit Verse"
+        className="animate-float relative size-24 rounded-[26px] object-cover ring-1 ring-white/15 shadow-[0_20px_50px_-12px_rgba(139,92,246,0.55)]"
+      />
+    </motion.div>
+  );
+
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden p-6">
+      <LivingBackground />
       <AuroraOrbs />
 
       <motion.div
@@ -44,20 +66,7 @@ export function AuthShell({
         transition={{ duration: 0.6, ease: "easeOut" }}
         className="relative w-full max-w-sm text-center"
       >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.05, ease: "easeOut" }}
-          className="relative mx-auto grid size-24 place-items-center"
-        >
-          <span className="absolute inset-0 rounded-[28px] bg-gradient-to-br from-accent-purple/50 to-accent-blue/40 blur-2xl" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo-mark.png"
-            alt="Rabbit Verse"
-            className="animate-float relative size-24 rounded-[26px] object-cover ring-1 ring-white/15 shadow-[0_20px_50px_-12px_rgba(139,92,246,0.55)]"
-          />
-        </motion.div>
+        {hero ? hero(logo) : logo}
 
         <motion.h1
           initial={{ opacity: 0, y: 8 }}

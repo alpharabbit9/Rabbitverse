@@ -56,8 +56,8 @@ export function StatCard({
         )}
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-2 sm:gap-3">
-        <div className="min-w-0">
+      <div className="mt-3 flex min-w-0 items-end justify-between gap-2 sm:gap-3">
+        <div className="min-w-[45%] shrink-0">
           <div className="number-display truncate text-2xl font-bold sm:text-3xl">{value}</div>
           {toneLabel && (
             <div className="mt-0.5 truncate text-[13px] font-medium sm:text-sm" style={{ color: toneColor }}>
@@ -66,7 +66,7 @@ export function StatCard({
           )}
         </div>
         {spark && (
-          <div className="w-[68px] shrink-0 opacity-90 sm:w-[104px]">
+          <div className="min-w-0 max-w-[104px] flex-1 opacity-90">
             <Sparkline data={spark.data} color={spark.color ?? toneColor} width={104} height={40} responsive />
           </div>
         )}

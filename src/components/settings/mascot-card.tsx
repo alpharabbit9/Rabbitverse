@@ -69,7 +69,7 @@ export function MascotCard({ initial }: { initial: string }) {
         })}
       </div>
       <p className="mt-3 text-xs text-fg-muted">
-        {`Your mascot appears in the header and on the "${MASCOTS[picked].name} says" card, and changes pose with your day — asleep with nothing logged, celebrating on a near-perfect one.`}
+        {`Your mascot appears in the header and on the "${MASCOTS[picked].name} says" card, and changes with your day: waiting when nothing is logged, worn out when a target slips, running on a strong day, celebrating a near-perfect one.`}
       </p>
     </div>
   );

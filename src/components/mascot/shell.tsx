@@ -55,7 +55,7 @@ export function MascotShell({
   className,
   children,
 }: MascotProps & { children: (body: MascotBody) => ReactNode }) {
-  const sleeping = state === "sleeping";
+  const sleeping = state === "sleeping" || state === "tired";
   const running = state === "running";
   const celebrating = state === "celebrating";
 

@@ -58,15 +58,15 @@ export function ProjectLogoUploader({
       <label
         htmlFor="project-logo"
         className={cn(
-          "group relative grid size-20 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-border bg-card-hover/60 transition-colors",
-          "hover:border-accent-purple/60 focus-within:border-accent-purple",
+          "group relative grid aspect-video w-full shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-border bg-card-hover/60 transition-colors",
+          "sm:w-44 hover:border-accent-purple/60 focus-within:border-accent-purple",
         )}
       >
         {preview ? (
           // A blob: URL from the user's own picker — next/image would need a
           // remote pattern it can never have, so a plain <img> is correct here.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="" className="size-full object-cover" />
+          <img src={preview} alt="" className="size-full object-contain" />
         ) : (
           <Icon name="ImagePlus" size={22} className="text-fg-muted transition-colors group-hover:text-fg-secondary" />
         )}
@@ -86,7 +86,7 @@ export function ProjectLogoUploader({
         // Its <label> is the preview well, which is an image and has no text —
         // so the accessible name has to be stated here, or the control reaches a
         // screen reader as an unnamed "file upload button".
-        aria-label={`Project logo. ${LOGO_FORMATS_LABEL}`}
+        aria-label={`Project image. ${LOGO_FORMATS_LABEL}`}
         aria-describedby="project-logo-hint"
         className="sr-only"
         onChange={(e) => {
@@ -97,9 +97,9 @@ export function ProjectLogoUploader({
       />
 
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Project logo</p>
-        <p id="project-logo-hint" className="mt-0.5 truncate text-xs text-fg-muted">
-          {uploading ? "Uploading…" : fileName ? fileName : `Drag an image here · ${LOGO_FORMATS_LABEL}`}
+        <p className="text-sm font-medium">Project image <span className="font-normal text-fg-muted">(optional)</span></p>
+        <p id="project-logo-hint" className="mt-0.5 break-words text-xs text-fg-muted">
+          {uploading ? "Uploading…" : fileName ? fileName : `A screenshot, photo or logo. It appears on your project card and page. ${LOGO_FORMATS_LABEL}.`}
         </p>
       </div>
 
@@ -108,7 +108,7 @@ export function ProjectLogoUploader({
           size="sm"
           onClick={() => inputRef.current?.click()}
           faceClassName="gap-1.5"
-          aria-label={preview ? "Change project logo" : "Upload project logo"}
+          aria-label={preview ? "Change project image" : "Upload project image"}
         >
           <Icon name="Upload" size={14} />
           {preview ? "Change" : "Upload"}
@@ -120,7 +120,7 @@ export function ProjectLogoUploader({
             hue="rose"
             onClick={onRemove}
             faceClassName="gap-1.5"
-            aria-label="Remove project logo"
+            aria-label="Remove project image"
           >
             <Icon name="Trash2" size={14} />
             <span className="sr-only sm:not-sr-only">Remove</span>

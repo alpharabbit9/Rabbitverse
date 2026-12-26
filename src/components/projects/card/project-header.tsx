@@ -35,7 +35,7 @@ export function ProjectHeader({
   return (
     <div className={cn("flex items-start justify-between gap-3 @lg/pcard:gap-5", className)}>
       <div className="min-w-0">
-        <h3 className="heading-display truncate text-2xl font-bold @lg/pcard:text-3xl @5xl/pcard:text-[2.75rem] @5xl/pcard:leading-tight">
+        <h3 className="heading-display line-clamp-2 break-words text-xl font-bold @lg/pcard:text-3xl @5xl/pcard:text-[2.75rem] @5xl/pcard:leading-tight">
           <Link
             href={href}
             onClick={onOpen}

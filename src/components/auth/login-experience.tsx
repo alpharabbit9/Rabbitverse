@@ -11,6 +11,7 @@ import {
   Typewriter,
   authInputCls,
 } from "@/components/auth/auth-shell";
+import { Verse } from "@/components/three/verse";
 import { DemoCredentials } from "@/components/auth/demo-credentials";
 import type { AuthResult } from "@/app/auth/actions";
 
@@ -19,6 +20,14 @@ const PHRASES = [
   "Every green day is a day you showed up.",
   "Projects, body, money, and mind — in one place.",
   "Small streaks. Big changes.",
+];
+
+/** The four life areas, at an even size: there is no data before sign-in. */
+const MOONS = [
+  { key: "projects", score: 60, color: "#5b7cfa" },
+  { key: "workout", score: 60, color: "#8b5cf6" },
+  { key: "expenses", score: 60, color: "#4de3a0" },
+  { key: "mental", score: 60, color: "#ffb15e" },
 ];
 
 const INITIAL: AuthResult = { ok: false, error: null, message: null };
@@ -41,6 +50,7 @@ export function LoginExperience({
 
   return (
     <AuthShell
+      hero={(logo) => <Verse rabbit moons={MOONS} className="mx-auto h-60 w-full" fallback={<div className="grid h-full place-items-center">{logo}</div>} />}
       tagline={<Typewriter phrases={PHRASES} />}
       error={message ?? state.error}
       footer={

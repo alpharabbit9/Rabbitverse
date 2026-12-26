@@ -7,6 +7,7 @@ import { shortDate } from "@/lib/dates";
 import type { Project, ProjectCommit, ProjectTask } from "@/lib/types";
 import type { HueName } from "@/lib/hues";
 import { MAX_PROJECT_TAGS, PROJECT_PRESET_TAGS } from "@/lib/project-tags";
+import { DESCRIPTION_MAX } from "@/lib/ai/project-blueprint";
 import { Button } from "@/components/ui/button";
 import { GenerateButton } from "@/components/ui/generate-button";
 import { RowMenu } from "@/components/ui/row-menu";
@@ -69,6 +70,16 @@ export function TaskAdder({ projectId }: { projectId: string }) {
   );
 }
 
+/** Title plus the one-line "what done looks like" the AI writes for it. */
+function TaskText({ task, done }: { task: ProjectTask; done: boolean }) {
+  return (
+    <span className="min-w-0">
+      <span className={`block text-sm ${done ? "text-fg-muted line-through" : "text-fg"}`}>{task.title}</span>
+      {task.detail && !done && <span className="mt-0.5 block text-xs text-fg-muted">{task.detail}</span>}
+    </span>
+  );
+}
+
 /** A single checklist row: tap to toggle done, × to remove. Read-only in demo. */
 export function TaskRow({ task, canLog = false }: { task: ProjectTask; canLog?: boolean }) {
   const [optimisticDone, setOptimisticDone] = useOptimistic(task.done);
@@ -87,7 +98,7 @@ export function TaskRow({ task, canLog = false }: { task: ProjectTask; canLog?: 
         ) : (
           <span className="block size-5 shrink-0 rounded-full border-2 border-border" />
         )}
-        <span className={`truncate text-sm ${optimisticDone ? "text-fg-muted line-through" : "text-fg"}`}>{task.title}</span>
+        <TaskText task={task} done={optimisticDone} />
       </li>
     );
   }
@@ -116,7 +127,7 @@ export function TaskRow({ task, canLog = false }: { task: ProjectTask; canLog?: 
             <span className="block size-5 rounded-full border-2 border-border transition-colors group-hover:border-border-strong" />
           )}
         </Button>
-        <span className={`truncate text-sm ${optimisticDone ? "text-fg-muted line-through" : "text-fg"}`}>{task.title}</span>
+        <TaskText task={task} done={optimisticDone} />
       </form>
       <form action={deleteAction} className="shrink-0">
         <input type="hidden" name="task_id" value={task.id} />
@@ -126,7 +137,7 @@ export function TaskRow({ task, canLog = false }: { task: ProjectTask; canLog?: 
           size="icon-sm"
           hue="rose"
           aria-label="Delete task"
-          className="opacity-0 transition-opacity group-hover:opacity-100"
+          className="opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
         >
           <Icon name="X" size={15} />
         </Button>
@@ -394,7 +405,7 @@ function ProjectRenameForm({ project, onDone }: { project: Project; onDone: () =
 
       <div>
         <label className="mb-1.5 block text-xs font-medium text-fg-secondary">The idea</label>
-        <textarea name="goals" rows={3} maxLength={2000} defaultValue={project.goals ?? ""} className={`${inputCls} resize-none`} />
+        <textarea name="goals" rows={5} maxLength={DESCRIPTION_MAX} defaultValue={project.goals ?? ""} className={`${inputCls} resize-none`} />
       </div>
 
       <div>
@@ -584,7 +595,7 @@ export function MilestoneGenerator({
   if (!hasIdea) {
     return (
       <p className="mt-3 text-xs text-fg-muted">
-        Add a project idea (edit the project details) to generate milestones with AI.
+        Add your idea at the top of this page and the AI can suggest milestones.
       </p>
     );
   }

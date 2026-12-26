@@ -3,12 +3,11 @@
 /*
   Create New Project — server actions.
 
-  Two of them, and they are deliberately the only two:
-
-    generateProjectBlueprint(input)  description → Groq → { idea, features, problems, milestones }
+    generateProjectBlueprint(input)      description → Groq → { idea, features, problems, milestones }
     createProjectFromBlueprint(payload)  the reviewed draft → one project + its milestones
+    applyBlueprintToProject(id, input)   the reviewed draft → an existing project
 
-  Everything between those two calls — editing the idea, adding a feature,
+  Everything between generating and saving — editing the idea, adding a feature,
   deleting a problem, reordering milestones, changing a status — is local draft
   state in the browser. Nothing is written until the user presses Create Project,
   so abandoning the page leaves no half-built project behind, and the page needs
@@ -20,13 +19,14 @@
 */
 
 import { revalidatePath } from "next/cache";
-import { GROQ_MODEL, getGroq, isGroqConfigured } from "@/lib/ai/groq";
+import { groqJson, isGroqConfigured } from "@/lib/ai/groq";
 import {
   BLUEPRINT_SYSTEM_PROMPT,
   DESCRIPTION_MAX,
-  blueprintSchema,
+  DESCRIPTION_MIN,
   buildBlueprintPrompt,
   demoBlueprint,
+  parseBlueprint,
   validateCreatePayload,
   type Blueprint,
   type CreateProjectPayload,
@@ -34,8 +34,10 @@ import {
 import { sanitiseTags } from "@/lib/project-tags";
 import { groqDailyBudget, plannerLimit } from "@/lib/redis";
 import { currentDay } from "@/lib/session";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { storedImagePath } from "@/lib/project-image";
+import { SUPABASE_URL, isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { applyMilestones } from "./ai-actions";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -59,6 +61,8 @@ export interface GenerateBlueprintInput {
   description: string;
   /** What the user has typed in the name field, if anything. */
   projectName?: string;
+  /** Skip the model and draft from the user's own words — the way out when AI is down. */
+  offline?: boolean;
 }
 
 /**
@@ -75,12 +79,12 @@ export async function generateProjectBlueprint(input: GenerateBlueprintInput): P
   if (!description) {
     return { ok: false, blueprint: null, offline: false, error: "Describe your project first." };
   }
-  if (description.length < 40) {
+  if (description.length < DESCRIPTION_MIN) {
     return {
       ok: false,
       blueprint: null,
       offline: false,
-      error: "Add a bit more detail — a sentence or two about what you are building.",
+      error: "Say a little more — one sentence about what you are building is enough.",
     };
   }
 
@@ -91,7 +95,7 @@ export async function generateProjectBlueprint(input: GenerateBlueprintInput): P
     error: null,
   });
 
-  if (!isSupabaseConfigured || !isGroqConfigured()) return offline();
+  if (input.offline || !isSupabaseConfigured || !isGroqConfigured()) return offline();
 
   const { user } = await requireUser();
   if (!user) return { ok: false, blueprint: null, offline: false, error: "Please sign in first." };
@@ -110,27 +114,29 @@ export async function generateProjectBlueprint(input: GenerateBlueprintInput): P
     };
   }
 
-  try {
-    const completion = await getGroq().chat.completions.create({
-      model: GROQ_MODEL,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: BLUEPRINT_SYSTEM_PROMPT },
-        { role: "user", content: buildBlueprintPrompt(description, { projectName }) },
-      ],
-    });
-    const raw = completion.choices[0]?.message?.content ?? "";
-    const parsed = blueprintSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) {
-      return { ok: false, blueprint: null, offline: false, error: "Couldn't read the blueprint — try again." };
-    }
-    // The model is allowed to propose a name, never to overrule one the user typed.
-    const blueprint = projectName ? { ...parsed.data, name: projectName } : parsed.data;
-    return { ok: true, blueprint, offline: false, error: null };
-  } catch {
-    return { ok: false, blueprint: null, offline: false, error: "Couldn't reach the AI — try again." };
+  const reply = await groqJson({
+    label: "blueprint",
+    system: BLUEPRINT_SYSTEM_PROMPT,
+    user: buildBlueprintPrompt(description, { projectName }),
+    temperature: 0.2,
+    accept: (json) => parseBlueprint(json) !== null,
+  });
+  const blueprint = reply.ok ? parseBlueprint(reply.json) : null;
+  if (!blueprint) {
+    return {
+      ok: false,
+      blueprint: null,
+      offline: false,
+      error: reply.ok ? "The AI's answer came back garbled — try again." : reply.error,
+    };
   }
+  // The model is allowed to propose a name, never to overrule one the user typed.
+  return {
+    ok: true,
+    blueprint: projectName ? { ...blueprint, name: projectName } : blueprint,
+    offline: false,
+    error: null,
+  };
 }
 
 // ---- createProjectFromBlueprint --------------------------------------------
@@ -186,7 +192,7 @@ export async function createProjectFromBlueprint(payload: CreateProjectPayload):
   // The logo URL is only ever one we minted ourselves in the project-logos
   // bucket. Anything else — an off-site URL, a `javascript:` string smuggled
   // through a hand-rolled request — is dropped rather than rendered later.
-  const logoUrl = sanitiseLogoUrl(payload.logoUrl);
+  const logoUrl = storedImagePath(payload.logoUrl, SUPABASE_URL, user.id) ? payload.logoUrl!.trim() : null;
 
   // A blank finish date is fine (many projects have none); anything present must
   // be a real yyyy-mm-dd or it is dropped — same rule the edit form enforces.
@@ -256,16 +262,71 @@ export async function createProjectFromBlueprint(payload: CreateProjectPayload):
   return { ok: true, projectId, error: null };
 }
 
-/** Accept only an https URL inside our own project-logos bucket. */
-function sanitiseLogoUrl(value: string | null | undefined): string | null {
-  const raw = (value ?? "").trim();
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:") return null;
-    if (!url.pathname.includes("/project-logos/")) return null;
-    return url.toString().slice(0, 1000);
-  } catch {
-    return null;
+// ---- applyBlueprintToProject -------------------------------------------------
+
+export interface ApplyBlueprintInput {
+  /** The raw brief the structure was drawn from; becomes the project's saved brief. */
+  brief: string;
+  idea: string;
+  keyFeatures: string[];
+  problems: string[];
+  milestones: { title: string; description: string }[];
+  category: string;
+  type: string;
+  tags: string[];
+}
+
+/**
+ * Structure a project that already exists: the reviewed summary, features and
+ * problems replace what the row had, and the chosen milestones are APPENDED —
+ * nothing already on the checklist is touched. Category, type and tags only fill
+ * blanks, so a label the user picked is never overwritten.
+ */
+export async function applyBlueprintToProject(
+  projectId: string,
+  input: ApplyBlueprintInput,
+): Promise<{ ok: boolean; error: string | null }> {
+  if (!isSupabaseConfigured) return { ok: false, error: "Demo mode — connect Supabase to save projects." };
+
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+
+  const list = (items: string[]) => items.map((i) => i.trim().slice(0, 200)).filter(Boolean).slice(0, 12);
+  const idea = input.idea.trim().slice(0, 1000);
+  if (!idea) return { ok: false, error: "The summary can't be empty." };
+
+  const { data: current } = await supabase
+    .from("projects")
+    .select("category,type,tags")
+    .eq("id", projectId)
+    .maybeSingle();
+  if (!current) return { ok: false, error: "That project no longer exists." };
+
+  const { error } = await supabase
+    .from("projects")
+    .update({
+      idea,
+      description: idea.slice(0, 300),
+      goals: input.brief.trim().slice(0, DESCRIPTION_MAX) || null,
+      key_features: list(input.keyFeatures),
+      problems: list(input.problems),
+      category: current.category || input.category.trim().slice(0, 60) || null,
+      type: current.type || input.type.trim().slice(0, 60) || null,
+      tags: current.tags?.length ? current.tags : sanitiseTags(input.tags),
+    })
+    .eq("id", projectId);
+  if (error) return { ok: false, error: error.message };
+
+  if (input.milestones.length) {
+    const added = await applyMilestones(
+      projectId,
+      input.milestones.map((m) => ({ title: m.title, detail: m.description })),
+    );
+    if (!added.ok) return { ok: false, error: `Details saved, but the milestones weren't: ${added.error}` };
   }
+
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/projects");
+  revalidatePath("/");
+  return { ok: true, error: null };
 }

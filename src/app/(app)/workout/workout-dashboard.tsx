@@ -14,11 +14,13 @@ import {
 } from "@/lib/workout-analytics";
 import type { TargetStatus } from "@/lib/targets";
 import type { BodyMetric, DayActivity, Exercise, WorkoutLog, WorkoutPlanDay, WorkoutSession } from "@/lib/types";
+import { PageGuide } from "@/components/guide/page-guide";
 import { LOOK, TargetWarnings } from "@/components/dashboard/target-warning";
 import { Panel } from "@/components/dashboard/panel";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap";
 import { TrendChart } from "@/components/charts/trend-chart";
+import { MascotMoment } from "@/components/mascot/moment";
 import { Icon } from "@/components/icon";
 import { RangeToggle, useRange } from "@/components/ui/range-toggle";
 import { TodayCard } from "@/components/workout/today-card";
@@ -141,6 +143,8 @@ export function WorkoutDashboard({
           {week.volumeKg > 0 ? ` · ${week.volumeKg.toLocaleString()}kg moved` : ""}
         </p>
       </header>
+
+      <PageGuide page="workout" />
 
       <TargetWarnings statuses={statuses} />
 
@@ -282,7 +286,8 @@ export function WorkoutDashboard({
               ))}
             </ul>
           ) : (
-            <div className="flex min-h-[120px] items-center justify-center rounded-xl border border-dashed border-border px-4 text-center text-sm text-fg-muted">
+            <div className="flex min-h-[120px] items-center justify-center gap-4 rounded-xl border border-dashed border-border px-4 text-center text-sm text-fg-muted">
+              <MascotMoment state="sleeping" size={92} />
               <span className="max-w-[200px]">Nothing logged in the last 30 days.</span>
             </div>
           )}

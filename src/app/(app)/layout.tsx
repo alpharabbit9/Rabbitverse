@@ -9,6 +9,8 @@ import { Sidebar, type ProfileChip } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { DesktopTopbar } from "@/components/layout/desktop-topbar";
+import { LivingBackground } from "@/components/scene/living-background";
+import { SceneEnd } from "@/components/scene/scene-end";
 import { MoodMode } from "@/components/mood-mode";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { redirect } from "next/navigation";
@@ -55,6 +57,7 @@ export default async function AppLayout({
   return (
     <LocaleProvider value={locale}>
       <MascotProvider species={mascot}>
+        <LivingBackground />
         <div className="min-h-dvh">
           <Suspense fallback={null}>
             <MoodMode mood={mood} />
@@ -63,9 +66,10 @@ export default async function AppLayout({
           <Sidebar profile={chip} isAdmin={session?.isAdmin ?? false} />
           <div className="lg:pl-72">
             <MobileHeader />
-            <main className="mx-auto w-full max-w-[1440px] px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
+            <main className="mx-auto w-full max-w-[1440px] px-4 pb-64 pt-4 sm:px-6 lg:px-10 lg:pb-64 lg:pt-8">
               <DesktopTopbar />
               {children}
+              <SceneEnd />
             </main>
           </div>
           <MobileNav />

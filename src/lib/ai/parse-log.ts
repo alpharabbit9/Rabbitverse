@@ -61,6 +61,26 @@ export const parseResultSchema = z.object({
   intents: z.array(logIntentSchema),
 });
 
+/**
+ * Validate the model's reply one intent at a time. A sentence with four good
+ * entries and one malformed one keeps the four; `null` means nothing in the
+ * reply was usable (an empty list is a valid "nothing to log").
+ *
+ * Models write `"note": null` for "no note", which an optional string refuses,
+ * so nulls are dropped before validating.
+ */
+export function parseIntents(json: unknown): z.infer<typeof parseResultSchema> | null {
+  const raw = (json as { intents?: unknown } | null)?.intents;
+  if (!Array.isArray(raw)) return null;
+  const intents = raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const clean = Object.fromEntries(Object.entries(item).filter(([, v]) => v !== null));
+    const parsed = logIntentSchema.safeParse(clean);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return raw.length > 0 && intents.length === 0 ? null : { intents };
+}
+
 export type LogIntent = z.infer<typeof logIntentSchema>;
 export type ParseResult = z.infer<typeof parseResultSchema>;
 

@@ -8,8 +8,8 @@
   and the green fill move together with the number and nothing has to be
   re-nudged by hand. Start pins to the left edge, target to the right, today
   translates by half its own width; that keeps every marker inside the track at
-  any width. Labels stack under their markers and align outward at the ends so
-  they never spill past the container.
+  any width. Start and target are labelled under the rail, today above it, so the
+  labels never collide wherever today falls.
 
   The completed portion of the rail is green, the current marker violet, the
   target a neutral hollow ring — colour is backed by an icon and the visible
@@ -51,14 +51,28 @@ export function ProjectTimeline({ data, className }: { data: ProjectTimelineData
   const reduceMotion = useReducedMotion();
   const pct = clamp(data.progress, 0, 100);
 
-  const points: { pt: { label: string; date: string }; at: number; kind: Kind }[] = [
-    { pt: data.start, at: 0, kind: "done" },
-    { pt: data.today, at: pct, kind: "current" },
-    { pt: data.target, at: 100, kind: "upcoming" },
+  const points: { at: number; kind: Kind }[] = [
+    { at: 0, kind: "done" },
+    { at: pct, kind: "current" },
+    { at: 100, kind: "upcoming" },
   ];
 
   return (
     <div className={cn("relative", className)}>
+      {/* Today reads above the rail: below it, it printed over "Started" on a new
+          project and over "Target" on one near its finish. */}
+      <div className="relative mb-3 h-4">
+        <span
+          className="absolute whitespace-nowrap text-xs text-fg-muted"
+          style={{
+            left: `${pct}%`,
+            transform: `translateX(${pct < 15 ? "0" : pct > 85 ? "-100%" : "-50%"})`,
+          }}
+        >
+          <span className="font-medium text-fg">{data.today.label}</span> {data.today.date}
+        </span>
+      </div>
+
       {/* Rail */}
       <div className="relative mx-2.5 h-1.5 rounded-full" style={{ background: "color-mix(in srgb, var(--fg) 10%, transparent)" }}>
         <motion.div
@@ -84,19 +98,10 @@ export function ProjectTimeline({ data, className }: { data: ProjectTimelineData
 
       {/* Labels */}
       <div className="relative mt-4 h-9">
-        {points.map(({ pt, at }, i) => (
+        {[data.start, data.target].map((pt, i) => (
           <div
             key={i}
-            className={cn(
-              "absolute top-0 flex w-28 flex-col gap-0.5",
-              at === 0 && "items-start text-left",
-              at === 100 && "items-end text-right",
-              at !== 0 && at !== 100 && "items-center text-center",
-            )}
-            style={{
-              left: `${at}%`,
-              transform: at === 0 ? "translateX(0)" : at === 100 ? "translateX(-100%)" : "translateX(-50%)",
-            }}
+            className={cn("absolute top-0 flex w-28 flex-col gap-0.5", i === 0 ? "left-0 items-start" : "right-0 items-end")}
           >
             <span className="text-xs font-medium text-fg">{pt.label}</span>
             <span className="text-xs text-fg-muted">{pt.date}</span>

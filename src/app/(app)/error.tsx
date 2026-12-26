@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
   The (app) error boundary — anything a page throws lands here, inside the shell,
   so the sidebar and nav survive and the user is never dropped onto a blank page.
 
-  The user's own mascot shows up in its `sleeping` pose: the same creature they
+  The user's own mascot shows up looking `tired`: the same creature they
   picked, having a bad moment. `digest` is printed because it's the only handle
   the server logs share with what the user can see.
 */
@@ -28,7 +28,7 @@ export default function Error({
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-5 text-center">
-      <Mascot state="sleeping" size={140} />
+      <Mascot state="tired" size={170} />
       <div className="max-w-sm space-y-2">
         <h1 className="text-2xl font-bold tracking-tight">Something went wrong</h1>
         <p className="text-sm text-fg-secondary">

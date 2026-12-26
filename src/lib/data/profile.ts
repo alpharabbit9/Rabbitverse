@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { addDays } from "@/lib/dates";
+import { HEATMAP_DAYS } from "@/lib/data/shared";
 import { createClient } from "@/lib/supabase/server";
 import {
   activeDayCount,
@@ -22,13 +23,14 @@ export interface ProfileSummary {
 
 export const getProfileSummary = cache(async function getProfileSummary(today: string): Promise<ProfileSummary> {
   const supabase = await createClient();
-  const start = addDays(today, -60);
+  // The same window the Overview counts, or the two show different levels.
+  const start = addDays(today, -HEATMAP_DAYS);
 
   const [{ data: userRes }, { data: prof }, { data: exp }, { data: wo }, { data: jr }, { data: pl }] =
     await Promise.all([
       supabase.auth.getUser(),
       supabase.from("user_profiles").select("display_name").maybeSingle(),
-      supabase.from("expenses").select("spent_at").gte("spent_at", start),
+      supabase.from("expenses").select("spent_at").gte("spent_at", start).order("spent_at", { ascending: false }),
       supabase.from("workout_sessions").select("session_date,status").gte("session_date", start),
       supabase.from("journal_entries").select("entry_date").gte("entry_date", start),
       supabase.from("project_logs").select("log_date").gte("log_date", start),

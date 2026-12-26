@@ -27,9 +27,9 @@ describe("milestonesResultSchema", () => {
     expect(milestonesResultSchema.safeParse({ milestones: [] }).success).toBe(false);
   });
 
-  it("rejects more than 12", () => {
+  it("keeps the first 12 of a longer list", () => {
     const too_many = Array.from({ length: 13 }, (_, i) => ({ title: `Task ${i}`, detail: "" }));
-    expect(milestonesResultSchema.safeParse({ milestones: too_many }).success).toBe(false);
+    expect(milestonesResultSchema.parse({ milestones: too_many }).milestones).toHaveLength(12);
   });
 
   it("rejects a milestone with an empty title", () => {

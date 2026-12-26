@@ -82,7 +82,7 @@ const getSignalRows = cache(async (today: string): Promise<SignalData> => {
 
   const [{ data: expRows }, { data: projRows }, { data: projLogs }, { data: woRows }, { data: jrnRows }] =
     await Promise.all([
-      supabase.from("expenses").select("id,spent_at,amount,note,category_id").gte("spent_at", start).order("spent_at"),
+      supabase.from("expenses").select("id,spent_at,amount,note,category_id").gte("spent_at", start).order("spent_at", { ascending: false }),
       supabase.from("projects").select("*").order("status").order("created_at"),
       supabase.from("project_logs").select("log_date").gte("log_date", start),
       supabase
@@ -93,7 +93,9 @@ const getSignalRows = cache(async (today: string): Promise<SignalData> => {
       supabase.from("journal_entries").select("id,entry_date,mood,body").gte("entry_date", start).order("entry_date"),
     ]);
 
-  const expenses = shapeExpenses(expRows);
+  // Fetched newest-first because PostgREST caps a read at 1,000 rows: past that,
+  // it's the oldest spending that should fall off, never this week's.
+  const expenses = shapeExpenses(expRows).reverse();
   const projects = shapeProjects(projRows);
   const workoutLogs = sessionsToWorkoutLogs(woRows);
   const journal = shapeJournal(jrnRows);

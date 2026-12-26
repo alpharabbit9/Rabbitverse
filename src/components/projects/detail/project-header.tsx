@@ -8,6 +8,8 @@
   with no logo still reads as "its" colour.
 */
 
+import type { ReactNode } from "react";
+import { ProjectCover } from "../card/project-cover";
 import { ProjectLogo } from "../card/project-logo";
 import { ProjectStatus } from "../card/project-status";
 import { PROJECT_STATUS } from "../card/status";
@@ -20,15 +22,26 @@ export function ProjectDetailHeader({
   description,
   logo,
   meta,
-}: Pick<ProjectDetailData, "name" | "status" | "description" | "logo" | "meta">) {
+  imageControl,
+}: Pick<ProjectDetailData, "name" | "status" | "description" | "logo" | "meta"> & {
+  /** Add / change / remove the picture; omitted when the viewer can't edit. */
+  imageControl?: ReactNode;
+}) {
   const accent = PROJECT_STATUS[status]?.color ?? "var(--accent-purple)";
 
   return (
     <div className="glass flex h-full min-w-0 flex-col rounded-2xl p-4 sm:p-5 lg:p-6">
-      <div className="flex min-w-0 items-start gap-4 sm:gap-5">
-        <div style={{ ["--pc-accent" as string]: accent }} className="shrink-0">
-          <ProjectLogo src={logo} name={name} fit="cover" className="size-16 sm:size-20 lg:size-[104px]" />
+      {logo && (
+        <div style={{ ["--pc-accent" as string]: accent }} className="mb-4 sm:mb-5">
+          <ProjectCover src={logo} name={name} className="aspect-video max-h-[26rem] w-full rounded-xl border border-border" />
         </div>
+      )}
+      <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+        {!logo && (
+          <div style={{ ["--pc-accent" as string]: accent }} className="shrink-0">
+            <ProjectLogo name={name} className="size-16 sm:size-20 lg:size-[104px]" />
+          </div>
+        )}
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -37,12 +50,15 @@ export function ProjectDetailHeader({
             </h1>
             <ProjectStatus status={status} />
           </div>
-
-          {description.trim() && (
-            <p className="mt-2 max-w-prose text-sm leading-6 text-fg-secondary lg:mt-3">{description}</p>
-          )}
         </div>
       </div>
+
+      {/* Full card width: beside the logo it was squeezed to a few words a line. */}
+      {description.trim() && (
+        <p className="mt-4 max-w-prose text-sm leading-6 text-fg-secondary">{description}</p>
+      )}
+
+      {imageControl && <div className="mt-4">{imageControl}</div>}
 
       {meta.length > 0 && (
         <>
@@ -50,7 +66,7 @@ export function ProjectDetailHeader({
               card beside it, so the meta strip settles at the bottom edge rather
               than leaving a gap beneath it. Zero-height at natural size. */}
           <div aria-hidden className="grow" />
-          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-border pt-5 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(6.75rem,1fr))] gap-4 border-t border-border pt-5">
             {meta.map((m) => (
               <ProjectMetaItem key={m.label} {...m} />
             ))}

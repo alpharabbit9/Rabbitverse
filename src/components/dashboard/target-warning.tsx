@@ -23,7 +23,7 @@ export function TargetBadge({ level, label, className }: { level: TargetLevel; l
   const look = LOOK[level];
   return (
     <span
-      className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", className)}
+      className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", className)}
       style={{ background: `color-mix(in oklab, ${look.accent} 16%, transparent)`, color: look.accent }}
     >
       <Icon name={look.icon} size={12} />
@@ -38,7 +38,7 @@ export function TargetWarning({ status, className }: { status: TargetStatus; cla
   return (
     <div
       role={status.level === "over" ? "alert" : undefined}
-      className={cn("flex items-start gap-3 rounded-xl border p-3", className)}
+      className={cn("flex items-start gap-3 rounded-xl border p-3 backdrop-blur-md", className)}
       style={{
         borderColor: `color-mix(in oklab, ${look.accent} 40%, transparent)`,
         background: `color-mix(in oklab, ${look.accent} 8%, transparent)`,

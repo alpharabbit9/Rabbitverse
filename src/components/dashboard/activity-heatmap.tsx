@@ -57,8 +57,9 @@ export function ActivityHeatmap({
   const heat = ["var(--heat-0)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"];
 
   return (
-    <div className="w-full overflow-x-auto pb-1">
-      <div className="inline-flex flex-col gap-1.5">
+    // `rtl` on the scroller only: it opens on the newest weeks instead of a year ago.
+    <div dir="rtl" className="w-full overflow-x-auto pb-1">
+      <div dir="ltr" className="inline-flex flex-col gap-1.5">
         <div className="flex gap-[3px] pl-7 text-[10px] text-fg-muted">
           {monthLabels.map((m, i) => (
             <div key={i} className="w-3 shrink-0">

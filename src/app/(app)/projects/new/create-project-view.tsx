@@ -45,15 +45,15 @@ export function CreateProjectView({ canSave }: { canSave: boolean }) {
           Create New Project
         </h1>
         <p className="mt-1.5 text-sm text-fg-secondary">
-          Describe your project idea and let AI help you structure it.
+          Write your idea in plain words. The AI turns it into a summary, features, problems and milestones, and you approve it before anything is saved.
         </p>
       </header>
 
       <div className="space-y-4 sm:space-y-5">
         <CreateSection
           step={1}
-          title="Describe Your Project"
-          description="Write about your idea, the problems you want to solve, and how you plan to build it."
+          title="Describe your idea"
+          description="One sentence is enough. More detail gives you a sharper plan."
         >
           <ProjectDescriptionForm api={api} />
         </CreateSection>
@@ -95,6 +95,14 @@ export function CreateProjectView({ canSave }: { canSave: boolean }) {
         confirmLabel="Clear everything"
         tone="danger"
         onConfirm={api.confirmClear}
+        onCancel={api.cancelConfirm}
+      />
+      <ConfirmDialog
+        open={confirming === "regenerate"}
+        title="Replace your edits?"
+        description="Regenerating writes a new summary, features, problems and milestones over the ones you changed."
+        confirmLabel="Regenerate"
+        onConfirm={api.confirmRegenerate}
         onCancel={api.cancelConfirm}
       />
     </div>

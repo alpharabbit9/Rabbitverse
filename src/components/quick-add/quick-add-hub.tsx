@@ -79,7 +79,7 @@ export function QuickAddHub({
       {/* Tab switcher. The active tab used to be a sliding `layoutId` pill; the
           button's own glass now carries that job — a pill flying between two
           faces would be clipped by their overflow. */}
-      <div className="glass flex gap-1 rounded-full p-1.5">
+      <div className="glass flex gap-1 rounded-3xl p-1.5 sm:rounded-full">
         {TABS.map((t) => {
           const active = tab === t.key;
           return (
@@ -90,10 +90,10 @@ export function QuickAddHub({
               selected={active}
               onClick={() => setTab(t.key)}
               className="flex-1 [--rv-pad:2px]"
-              faceClassName="px-2 py-2.5 text-sm font-medium"
+              faceClassName="flex-col gap-1 px-1 py-2 text-xs font-medium sm:flex-row sm:gap-2 sm:px-2 sm:py-2.5 sm:text-sm"
             >
               <Icon name={t.icon} size={16} style={{ color: active ? t.accent : undefined }} />
-              <span className="hidden sm:inline">{t.label}</span>
+              <span>{t.label}</span>
             </Button>
           );
         })}

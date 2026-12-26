@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { addDays, daysBetween, eachDay, shortDate, startOfMonth, startOfWeek } from "@/lib/dates";
 import type { DayActivity, Expense, ExpenseCategory } from "@/lib/types";
 import type { TargetStatus } from "@/lib/targets";
+import { PageGuide } from "@/components/guide/page-guide";
 import { TargetWarnings } from "@/components/dashboard/target-warning";
 import { Panel } from "@/components/dashboard/panel";
 import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap";
@@ -82,6 +83,8 @@ export function ExpensesView({
         <h1 className="heading-display text-2xl font-bold">Expenses</h1>
         <p className="mt-1 text-sm text-fg-secondary">Where your money actually goes</p>
       </header>
+
+      <PageGuide page="expenses" />
 
       <TargetWarnings statuses={statuses} />
 

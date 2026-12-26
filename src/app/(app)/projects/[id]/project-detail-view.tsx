@@ -45,6 +45,8 @@ import {
   type ProjectStat,
   type ProjectTimelineData,
 } from "@/components/projects/detail";
+import { ProjectImageControl } from "../project-image-control";
+import { ProjectStructurer } from "../project-structurer";
 import {
   CommitComposer,
   CommitTimeline,
@@ -139,6 +141,7 @@ export function ProjectDetailView({
   // The header blurb is the AI-distilled idea paragraph; the long-form brief is
   // its own "Goals" card below. `hasIdea` gates the milestone generator, which
   // works from that saved brief.
+  const structured = Boolean(project.idea && (project.keyFeatures?.length || project.problems?.length));
   const goals = (project.goals ?? "").trim();
   const hasIdea = goals.length > 0;
   // The card is a glanceable brief, not the whole document — cap it at 3–4
@@ -216,6 +219,16 @@ export function ProjectDetailView({
 
         {status && status.level !== "ok" && <TargetWarning status={status} />}
 
+        {/* A project with only raw notes: offer to structure it, up where it's seen. */}
+        {canLog && !structured && (
+          <BentoSection
+            title="Turn your notes into a plan"
+            subtitle="The AI writes the summary, features, problems and milestones. You approve them."
+          >
+            <ProjectStructurer project={project} />
+          </BentoSection>
+        )}
+
         {/* Row 1 — header + overall progress */}
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(300px,26vw,360px)] lg:gap-6">
           <ProjectDetailHeader
@@ -224,6 +237,7 @@ export function ProjectDetailView({
             description={headerBlurb}
             logo={project.logoUrl}
             meta={meta}
+            imageControl={canLog ? <ProjectImageControl projectId={project.id} hasImage={Boolean(project.logoUrl)} /> : null}
           />
           <ProjectProgressCard progress={pct} progressStats={progressStats} />
         </div>
@@ -304,6 +318,12 @@ export function ProjectDetailView({
                 <p className="mb-2 text-xs font-medium text-fg-secondary">Tags</p>
                 <TagEditor project={project} />
               </div>
+              {structured && (
+                <div>
+                  <p className="mb-2 text-xs font-medium text-fg-secondary">Summary and features</p>
+                  <ProjectStructurer project={project} />
+                </div>
+              )}
               <div className="border-t border-border pt-5">
                 <p className="mb-2 text-xs font-medium text-fg-secondary">Manage</p>
                 <ProjectSettings project={project} />

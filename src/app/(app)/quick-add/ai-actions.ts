@@ -18,7 +18,8 @@
 
 import { revalidatePath } from "next/cache";
 import { toFile } from "groq-sdk";
-import { GROQ_MODEL, GROQ_WHISPER_MODEL, getGroq, isGroqConfigured } from "@/lib/ai/groq";
+import { aiErrorMessage, classifyAiError, retryAfterSeconds } from "@/lib/ai/errors";
+import { GROQ_WHISPER_MODEL, getGroq, groqJson, isGroqConfigured } from "@/lib/ai/groq";
 import {
   type Dispatch,
   type LogContext,
@@ -27,7 +28,7 @@ import {
   demoParse,
   dispatchSchema,
   dispatchUnresolved,
-  parseResultSchema,
+  parseIntents,
   resultToDispatches,
   sanitizeFields,
 } from "@/lib/ai/parse-log";
@@ -151,36 +152,20 @@ export async function parseLog(sentence: string): Promise<ParseResponse> {
     }
   }
 
-  let raw: string;
-  try {
-    const completion = await getGroq().chat.completions.create({
-      model: GROQ_MODEL,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildUserPrompt(text, ctx) },
-      ],
-    });
-    raw = completion.choices[0]?.message?.content ?? "";
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "The parser is unreachable.";
-    return { ok: false, dispatches: [], demo: false, error: `Couldn't reach the parser — ${msg}` };
+  const reply = await groqJson({
+    label: "log",
+    system: SYSTEM_PROMPT,
+    user: buildUserPrompt(text, ctx),
+    accept: (json) => parseIntents(json) !== null,
+  });
+  const parsed = reply.ok ? parseIntents(reply.json) : null;
+  if (!parsed) {
+    // Either way the sentence stays in the box and the manual forms are right below.
+    const error = reply.ok || reply.reason === "unreadable" ? "Rabbit couldn't read that — try rephrasing." : reply.error;
+    return { ok: false, dispatches: [], demo: false, error };
   }
 
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return { ok: false, dispatches: [], demo: false, error: "Rabbit couldn't read that — try rephrasing." };
-  }
-
-  const parsed = parseResultSchema.safeParse(json);
-  if (!parsed.success) {
-    return { ok: false, dispatches: [], demo: false, error: "Rabbit couldn't read that — try rephrasing." };
-  }
-
-  return { ok: true, dispatches: resultToDispatches(parsed.data, ctx), demo: false, error: null };
+  return { ok: true, dispatches: resultToDispatches(parsed, ctx), demo: false, error: null };
 }
 
 // ---- transcribe ------------------------------------------------------------
@@ -255,8 +240,12 @@ export async function transcribe(formData: FormData): Promise<TranscribeResponse
     if (!text) return { ok: false, text: "", error: "Couldn't make out any words — try again." };
     return { ok: true, text, error: null };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "The transcriber is unreachable.";
-    return { ok: false, text: "", error: `Couldn't transcribe — ${msg}` };
+    console.warn("[ai:transcribe] failed", e instanceof Error ? e.message : e);
+    const kind = classifyAiError(e);
+    // Whisper answers 400 for a clip it can't decode; that isn't "garbled JSON".
+    const error =
+      kind === "unreadable" ? "Couldn't read that recording — try again." : aiErrorMessage(kind, retryAfterSeconds(e));
+    return { ok: false, text: "", error };
   }
 }
 

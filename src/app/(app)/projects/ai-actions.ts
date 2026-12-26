@@ -14,7 +14,7 @@
   updates. Context is always read server-side under RLS.
 */
 
-import { GROQ_MODEL, getGroq, isGroqConfigured } from "@/lib/ai/groq";
+import { groqJson, isGroqConfigured } from "@/lib/ai/groq";
 import {
   MILESTONE_SYSTEM_PROMPT,
   MATCH_SYSTEM_PROMPT,
@@ -89,26 +89,14 @@ export async function generateMilestones(projectId: string): Promise<GenerateRes
     return { ok: false, milestones: [], demo: false, error: "Rabbit's AI has hit today's shared limit — try again tomorrow." };
   }
 
-  try {
-    const completion = await getGroq().chat.completions.create({
-      model: GROQ_MODEL,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: MILESTONE_SYSTEM_PROMPT },
-        { role: "user", content: buildMilestonePrompt(idea, { projectName: String(project.name) }) },
-      ],
-    });
-    const raw = completion.choices[0]?.message?.content ?? "";
-    const json = JSON.parse(raw);
-    const parsed = milestonesResultSchema.safeParse(json);
-    if (!parsed.success) {
-      return { ok: false, milestones: [], demo: false, error: "Couldn't parse the milestones — try again." };
-    }
-    return { ok: true, milestones: parsed.data.milestones, demo: false, error: null };
-  } catch {
-    return { ok: false, milestones: [], demo: false, error: "Couldn't reach the AI — try again." };
-  }
+  const reply = await groqJson({
+    label: "milestones",
+    system: MILESTONE_SYSTEM_PROMPT,
+    user: buildMilestonePrompt(idea, { projectName: String(project.name) }),
+    accept: (json) => milestonesResultSchema.safeParse(json).success,
+  });
+  if (!reply.ok) return { ok: false, milestones: [], demo: false, error: reply.error };
+  return { ok: true, milestones: milestonesResultSchema.parse(reply.json).milestones, demo: false, error: null };
 }
 
 // ---- applyMilestones -------------------------------------------------------
@@ -208,33 +196,20 @@ export async function scanUpdateForMilestones(
     return { ok: false, matches: [], demo: false, error: "Rabbit's AI has hit today's shared limit — try again tomorrow." };
   }
 
-  try {
-    const completion = await getGroq().chat.completions.create({
-      model: GROQ_MODEL,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: MATCH_SYSTEM_PROMPT },
-        { role: "user", content: buildMatchPrompt(text, openMilestones) },
-      ],
-    });
-    const raw = completion.choices[0]?.message?.content ?? "";
-    const json = JSON.parse(raw);
-    const parsed = matchResultSchema.safeParse(json);
-    if (!parsed.success) {
-      return { ok: false, matches: [], demo: false, error: "Couldn't parse the response — try again." };
-    }
+  const reply = await groqJson({
+    label: "milestone-match",
+    system: MATCH_SYSTEM_PROMPT,
+    user: buildMatchPrompt(text, openMilestones),
+    accept: (json) => matchResultSchema.safeParse(json).success,
+  });
+  if (!reply.ok) return { ok: false, matches: [], demo: false, error: reply.error };
 
-    const validIds = new Set(openMilestones.map((m) => m.id));
-    const filtered = filterMatchIds(parsed.data, validIds);
-    const matches = filtered.completed.map((m) => {
-      const task = openMilestones.find((t) => t.id === m.id);
-      return { id: m.id, title: task?.title ?? "", evidence: m.evidence };
-    });
-    return { ok: true, matches, demo: false, error: null };
-  } catch {
-    return { ok: false, matches: [], demo: false, error: "Couldn't reach the AI — try again." };
-  }
+  const validIds = new Set(openMilestones.map((m) => m.id));
+  const matches = filterMatchIds(matchResultSchema.parse(reply.json), validIds).completed.map((m) => {
+    const task = openMilestones.find((t) => t.id === m.id);
+    return { id: m.id, title: task?.title ?? "", evidence: m.evidence };
+  });
+  return { ok: true, matches, demo: false, error: null };
 }
 
 // ---- completeMilestones ----------------------------------------------------

@@ -76,14 +76,14 @@ export function LocaleCard({
         >
           <optgroup label="Common">
             {zones.common.map((z) => (
-              <option key={z} value={z}>
+              <option key={z} value={z} suppressHydrationWarning>
                 {describeTimeZone(z)}
               </option>
             ))}
           </optgroup>
           <optgroup label="All timezones">
             {zones.rest.map((z) => (
-              <option key={z} value={z}>
+              <option key={z} value={z} suppressHydrationWarning>
                 {describeTimeZone(z)}
               </option>
             ))}

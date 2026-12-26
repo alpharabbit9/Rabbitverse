@@ -7,6 +7,7 @@ import { ThemeOrb } from "@/components/theme-orb";
 import { Icon } from "@/components/icon";
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { Button } from "@/components/ui/button";
+import { SceneMotionToggle } from "@/components/scene/motion-toggle";
 import { RemindersCard } from "@/components/settings/reminders-card";
 import { TargetsCard } from "@/components/settings/targets-card";
 import { getTargets } from "@/lib/data/targets";
@@ -77,6 +78,10 @@ export default async function SettingsPage() {
             <span className="text-sm text-fg-secondary">Theme</span>
             <ThemeOrb />
           </div>
+          <div className="flex items-center justify-between border-t border-border py-3">
+            <span className="text-sm text-fg-secondary">Moving background</span>
+            <SceneMotionToggle />
+          </div>
           <p className="text-xs text-fg-muted">Dark is Rabbit Verse&apos;s home. A separate, airy light theme is available too.</p>
         </Panel>
 
@@ -140,7 +145,7 @@ export default async function SettingsPage() {
           )}
         </Panel>
 
-        <Panel title="Reminders">
+        <Panel id="reminders" title="Reminders" className="scroll-mt-24">
           {isSupabaseConfigured ? (
             <RemindersCard initialTime={reminderTime} />
           ) : (

@@ -14,10 +14,12 @@ export async function getExpensesData(today: string): Promise<{
   const start = addDays(today, -HEATMAP_DAYS);
   const [categories, { data: rows }] = await Promise.all([
     getCategories(),
-    supabase.from("expenses").select("id,spent_at,amount,note,category_id").gte("spent_at", start).order("spent_at"),
+    supabase.from("expenses").select("id,spent_at,amount,note,category_id").gte("spent_at", start).order("spent_at", { ascending: false }),
   ]);
 
-  const expenses = shapeExpenses(rows);
+  // Fetched newest-first because PostgREST caps a read at 1,000 rows: past that,
+  // it's the oldest spending that should fall off, never this week's.
+  const expenses = shapeExpenses(rows).reverse();
   const byDate = new Map<string, Partial<SectionCounts>>();
   for (const e of expenses) bump(byDate, e.date, "expenses");
   return { categories, expenses, activity: buildActivity(start, today, byDate) };

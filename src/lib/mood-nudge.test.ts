@@ -57,8 +57,9 @@ describe("moodState with a target level", () => {
 });
 
 describe("mascotStateFor with a target level", () => {
-  it("still sleeps on a day with nothing logged, whatever the targets say", () => {
-    expect(mascotStateFor(quietDay, 99, "over")).toBe("sleeping");
+  it("waits on a day with nothing logged, and looks tired if something is over", () => {
+    expect(mascotStateFor(quietDay, 99, "over")).toBe("tired");
+    expect(mascotStateFor(quietDay, 99, "warn")).toBe("sleeping");
     expect(mascotStateFor(undefined, 99, "ok")).toBe("sleeping");
   });
 

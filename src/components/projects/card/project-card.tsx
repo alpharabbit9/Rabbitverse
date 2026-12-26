@@ -16,14 +16,14 @@
   `globals.css` under `.rv-pcard`, next to `.rv-btn`, for the reason given there.
   This component does not work without that stylesheet.
 
-  Structure, top to bottom: logo + [header, progress] + chevron, then the tags,
+  Structure, top to bottom: cover image, [header, progress] + chevron, the tags,
   then the description and the team. On a phone that same order stacks, which is
   why nothing here is positioned absolutely except the stretched link.
 */
 
+import { ProjectCover } from "./project-cover";
 import { ProjectDescription } from "./project-description";
 import { ProjectHeader } from "./project-header";
-import { ProjectLogo } from "./project-logo";
 import { ProjectNavigation } from "./project-navigation";
 import { ProjectProgress } from "./project-progress";
 import { ProjectTags } from "./project-tags";
@@ -59,14 +59,9 @@ export function ProjectCard({ project, href, onOpen, className }: ProjectCardPro
       className={cn("rv-pcard group @container/pcard w-full", className)}
       style={{ "--pc-accent": accent } as React.CSSProperties}
     >
+      <ProjectCover src={project.logo} name={project.name} className="aspect-video max-h-96 w-full" />
       <div className="flex flex-col gap-5 p-5 @lg/pcard:gap-6 @lg/pcard:p-7 @5xl/pcard:gap-8 @5xl/pcard:p-10">
         <div className="flex flex-col gap-5 @lg/pcard:flex-row @lg/pcard:items-center @lg/pcard:gap-6 @5xl/pcard:gap-10">
-          <ProjectLogo
-            src={project.logo}
-            name={project.name}
-            className="size-24 @lg/pcard:size-36 @3xl/pcard:size-48 @5xl/pcard:size-[17.5rem]"
-          />
-
           <div className="flex min-w-0 flex-1 flex-col gap-5 @lg/pcard:gap-6 @5xl/pcard:gap-9">
             <ProjectHeader
               name={project.name}

@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import type { DayActivity, Project } from "@/lib/types";
 import type { TargetStatus } from "@/lib/targets";
+import { MascotMoment } from "@/components/mascot/moment";
 import { TargetWarnings } from "@/components/dashboard/target-warning";
+import { PageGuide } from "@/components/guide/page-guide";
 import { Panel } from "@/components/dashboard/panel";
 import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icon";
-import { ProjectCard, type ProjectCardData, type ProjectCardStatus } from "@/components/projects/card";
+import { ProjectCard, ProjectCover, type ProjectCardData, type ProjectCardStatus } from "@/components/projects/card";
 
 /**
  * The "add one" tile. Creating a project is a whole page now (/projects/new):
@@ -47,8 +49,8 @@ const CARD_STATUS: Record<Project["status"], ProjectCardStatus> = {
 
 /**
  * Adapt the domain `Project` to the card kit's presentation shape. This app is
- * single-user with no logos, subtitles or teams, so those fields stay empty and
- * the card falls back to a monogram and drops the team row. Tags carry a generic
+ * single-user with no subtitles or teams, so those fields stay empty and the
+ * card drops the team row; a project without an image gets a monogram. Tags carry a generic
  * icon — the shared registry sparkles anything it doesn't recognise.
  */
 function toCardData(p: Project): ProjectCardData {
@@ -60,6 +62,7 @@ function toCardData(p: Project): ProjectCardData {
     daysLogged: p.daysWorked,
     tags: p.tags?.map((name) => ({ name, icon: "Tag" })),
     description: p.description,
+    logo: p.logoUrl,
   };
 }
 
@@ -119,7 +122,9 @@ export function ProjectsView({
         </p>
       </header>
 
-      <TargetWarnings statuses={statuses} />
+      <PageGuide page="projects" />
+
+      <TargetWarnings statuses={statuses} limit={2} />
 
       {allTags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -160,7 +165,10 @@ export function ProjectsView({
             {canLog && <NewProjectTile />}
           </div>
           {canLog && ongoing.length === 0 && !tagFilter && (
-            <p className="mt-3 text-center text-sm text-fg-muted">No active projects yet — create one above to start tracking.</p>
+            <div className="mt-6 text-center text-sm text-fg-muted">
+              <MascotMoment state="sleeping" size={130} />
+              <p className="mt-3">No active projects yet — create one above to start tracking.</p>
+            </div>
           )}
         </div>
       )}
@@ -187,7 +195,8 @@ export function ProjectsView({
                   href={`/projects/${p.id}`}
                   className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2.5 text-sm transition-colors hover:border-border-strong"
                 >
-                  <Icon name="CheckCircle2" size={16} style={{ color: "var(--accent-mint)" }} />
+                  {p.logoUrl && <ProjectCover src={p.logoUrl} name={p.name} className="aspect-video w-20 shrink-0 rounded-lg" />}
+                  <Icon name="CheckCircle2" size={16} className="shrink-0" style={{ color: "var(--accent-mint)" }} />
                   <span className="font-medium">{p.name}</span>
                   <TagChips tags={p.tags} />
                 </Link>

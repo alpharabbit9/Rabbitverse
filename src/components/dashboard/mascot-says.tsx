@@ -25,13 +25,13 @@ export function MascotSays({ insights }: { insights: Insight[] }) {
             transition={{ delay: 0.1 + i * 0.08 }}
             className="flex items-start gap-2.5 text-sm text-fg-secondary"
           >
-            <Icon name={ins.icon} size={16} style={{ color: ins.tone, marginTop: 2 }} />
+            <Icon name={ins.icon} size={16} className="shrink-0" style={{ color: ins.tone, marginTop: 2 }} />
             <span>{ins.text}</span>
           </motion.li>
         ))}
       </ul>
-      <div className="pointer-events-none absolute -bottom-2 right-1 opacity-90">
-        <Mascot state="walking" size={96} glow />
+      <div className="pointer-events-none absolute bottom-2 right-2">
+        <Mascot state="walking" pose="sit" size={104} glow />
       </div>
     </div>
   );

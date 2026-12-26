@@ -83,7 +83,7 @@ export function PlanView({
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
-            <Metric label="training days" value={7 - planned.restDays} />
+            <Metric label="training days" value={plan ? 7 - planned.restDays : 0} />
             <Metric label="exercises" value={planned.totalExercises} />
             <Metric label="sets / week" value={planned.totalSets} />
             <Metric label="rest days" value={planned.restDays} />

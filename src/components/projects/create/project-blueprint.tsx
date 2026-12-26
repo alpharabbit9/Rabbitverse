@@ -9,6 +9,7 @@
 */
 
 import { Icon } from "@/components/icon";
+import { MascotMoment } from "@/components/mascot/moment";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateSection } from "./create-section";
@@ -26,10 +27,10 @@ export function ProjectBlueprint({ api }: { api: CreateProjectApi }) {
     <CreateSection
       animate
       step={2}
-      title="AI Generated Project Blueprint"
-      description="Review and edit the AI-generated breakdown of your project."
+      title="Check the summary"
+      description="This is what the AI understood. Tap a pencil to fix anything it got wrong."
       action={
-        <Button size="sm" onClick={actions.generate} loading={generating} faceClassName="gap-1.5">
+        <Button size="sm" onClick={actions.requestRegenerate} loading={generating} faceClassName="gap-1.5">
           {!generating && <Icon name="RefreshCw" size={14} />}
           Regenerate
         </Button>
@@ -38,7 +39,7 @@ export function ProjectBlueprint({ api }: { api: CreateProjectApi }) {
       {state.offline && (
         <p className="mb-4 flex items-start gap-2 rounded-xl border border-accent-gold/35 bg-accent-gold/10 px-3.5 py-2.5 text-xs text-fg-secondary">
           <Icon name="TriangleAlert" size={14} className="mt-0.5 shrink-0" style={{ color: "var(--accent-gold)" }} />
-          Drafted offline from your own words — the AI service is not configured, so read this one closely.
+          This is a quick draft made from your own words, without the AI. Edit it closely, or regenerate for a proper one.
         </p>
       )}
 
@@ -92,12 +93,12 @@ export function BlueprintSkeleton() {
     <CreateSection
       animate
       step={2}
-      title="AI Generated Project Blueprint"
-      description="Analyzing your project…"
+      title="Reading your idea"
+      description="Pulling out the summary, features and problems — usually a few seconds."
       action={
         <span className="flex items-center gap-2 text-xs text-fg-muted">
-          <Icon name="Loader" size={14} className="animate-spin" style={{ color: "var(--accent-purple)" }} />
           Thinking
+          <MascotMoment state="running" size={72} className="mr-2" />
         </span>
       }
     >

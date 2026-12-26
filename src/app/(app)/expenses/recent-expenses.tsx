@@ -10,6 +10,7 @@
 import { useCallback, useState } from "react";
 import { shortDate } from "@/lib/dates";
 import type { Expense, ExpenseCategory } from "@/lib/types";
+import { MascotMoment } from "@/components/mascot/moment";
 import { Icon } from "@/components/icon";
 import { useMoney } from "@/components/locale-provider";
 import { RowMenu } from "@/components/ui/row-menu";
@@ -43,8 +44,9 @@ export function RecentExpenses({
 
   if (!visible.length) {
     return (
-      <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-fg-muted">
-        Nothing logged yet — add your first expense on the left. 🐇
+      <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-fg-muted">
+        <div className="mb-3"><MascotMoment state="sleeping" size={110} /></div>
+        Nothing logged yet — add your first expense.
       </div>
     );
   }

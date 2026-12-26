@@ -8,6 +8,7 @@
 */
 
 import { Icon } from "@/components/icon";
+import { MascotMoment } from "@/components/mascot/moment";
 import { ProgressRing } from "../card/progress-ring";
 import { CompactStat } from "./compact-stat";
 import type { ProjectDetailData } from "./types";
@@ -37,6 +38,7 @@ export function ProjectProgressCard({
             {statusLabel}
           </p>
         </div>
+        {complete && <MascotMoment state="celebrating" size={96} className="ml-auto" />}
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:mt-5 sm:pt-5">

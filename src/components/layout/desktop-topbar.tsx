@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { NAV } from "@/lib/nav";
+import { NAV, SETTINGS_NAV } from "@/lib/nav";
 import { Icon } from "@/components/icon";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 
 /**
- * Desktop-only top chrome: a section search, a notifications bell, and the
+ * Desktop-only top chrome: a section jump box, a link to reminders, and the
  * primary "Log Activity" action. Hidden on mobile (the MobileHeader covers it).
  */
 export function DesktopTopbar() {
@@ -18,10 +18,12 @@ export function DesktopTopbar() {
   const go = () => {
     const term = q.trim().toLowerCase();
     if (!term) return;
-    const match = NAV.find((n) => n.label.toLowerCase().includes(term));
+    const match = [...NAV, SETTINGS_NAV].find((n) => n.label.toLowerCase().includes(term));
     if (match) {
       router.push(match.href);
       setQ("");
+    } else {
+      toast(`No section matches “${q.trim()}”`, { description: "Try projects, workout, expenses, mental or settings." });
     }
   };
 
@@ -33,21 +35,14 @@ export function DesktopTopbar() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && go()}
-          placeholder="Search sections…"
-          aria-label="Search"
+          placeholder="Go to a section…"
+          aria-label="Go to a section"
           className="glass w-52 rounded-full py-2 pl-9 pr-3 text-sm outline-none transition-[width,border-color] focus:w-64 focus:border-border-strong"
         />
       </div>
-      <Button
-        size="icon"
-        hue="orange"
-        onClick={() => toast("You're all caught up ✨", { description: "No new notifications." })}
-        aria-label="Notifications"
-        className="relative"
-      >
+      <ButtonLink href="/settings#reminders" size="icon" hue="orange" aria-label="Reminder settings" title="Reminder settings">
         <Icon name="Bell" size={18} />
-        <span className="absolute right-1 top-1 size-2 rounded-full bg-accent-orange ring-2 ring-bg" />
-      </Button>
+      </ButtonLink>
       <ButtonLink href="/quick-add" variant="primary" size="lg">
         <Icon name="Plus" size={16} />
         Log Activity

@@ -35,12 +35,13 @@ export function buildMilestonePrompt(idea: string, opts: { projectName: string }
 }
 
 export const milestoneSchema = z.object({
-  title: z.string().min(1).max(200),
-  detail: z.string().max(500).default(""),
+  // Clipped, not refused: one long line shouldn't cost the user the whole list.
+  title: z.string().trim().min(1).transform((s) => s.slice(0, 200)),
+  detail: z.string().transform((s) => s.slice(0, 500)).catch(""),
 });
 
 export const milestonesResultSchema = z.object({
-  milestones: z.array(milestoneSchema).min(1).max(12),
+  milestones: z.array(milestoneSchema).min(1).transform((m) => m.slice(0, 12)),
 });
 
 export type MilestoneResult = z.infer<typeof milestonesResultSchema>;
@@ -110,7 +111,7 @@ export function buildMatchPrompt(updateText: string, openMilestones: OpenMilesto
 
 export const matchItemSchema = z.object({
   id: z.string(),
-  evidence: z.string().max(300).default(""),
+  evidence: z.string().transform((s) => s.slice(0, 300)).catch(""),
 });
 
 export const matchResultSchema = z.object({

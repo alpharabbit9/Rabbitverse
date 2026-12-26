@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { DESCRIPTION_MAX } from "@/lib/ai/project-blueprint";
 import { addDays } from "@/lib/dates";
+import { PROJECT_IMAGE_BUCKET, storedImagePath } from "@/lib/project-image";
 import { currentDay } from "@/lib/session";
+import { SUPABASE_URL } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 export type LogResult = { ok: boolean; error: string | null };
@@ -84,7 +87,7 @@ export async function createProject(_prev: LogResult, formData: FormData): Promi
   const targetValue = targetRaw && targetRaw > 0 ? targetRaw : 100;
   const targetUnit = ((formData.get("target_unit") as string) || "%").trim() || "%";
   const description = ((formData.get("description") as string) || "").trim().slice(0, 300) || null;
-  const goals = ((formData.get("goals") as string) || "").trim().slice(0, 2000) || null;
+  const goals = ((formData.get("goals") as string) || "").trim().slice(0, DESCRIPTION_MAX) || null;
   const targetDateRaw = ((formData.get("target_date") as string) || "").trim();
   const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(targetDateRaw) ? targetDateRaw : null;
 
@@ -397,7 +400,7 @@ export async function renameProject(_prev: LogResult, formData: FormData): Promi
   if (!projectId) return { ok: false, error: "Missing project." };
   if (!name) return { ok: false, error: "Give your project a name." };
 
-  const goals = ((formData.get("goals") as string) || "").trim().slice(0, 2000) || null;
+  const goals = ((formData.get("goals") as string) || "").trim().slice(0, DESCRIPTION_MAX) || null;
   const targetDateRaw = ((formData.get("target_date") as string) || "").trim();
   // A blank clears the date; anything present must be a real yyyy-mm-dd.
   const targetDate = targetDateRaw === "" ? null : /^\d{4}-\d{2}-\d{2}$/.test(targetDateRaw) ? targetDateRaw : undefined;
@@ -429,10 +432,40 @@ export async function deleteProject(_prev: LogResult, formData: FormData): Promi
 
   // Delete is idempotent, and the redirect lands on /projects either way — a
   // wrong/stale id that matches nothing just means it is already gone.
-  const { error } = await supabase.from("projects").delete().eq("id", projectId);
+  const { data: gone, error } = await supabase.from("projects").delete().eq("id", projectId).select("logo_url");
   if (error) return { ok: false, error: error.message };
+  await removeStoredImage(supabase, gone?.[0]?.logo_url, user.id);
 
   revalidatePath("/projects");
   revalidatePath("/");
   redirect("/projects");
+}
+
+/** Best effort: a leftover file is not worth failing the user's action over. */
+async function removeStoredImage(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  url: string | null | undefined,
+  userId: string,
+) {
+  const path = storedImagePath(url, SUPABASE_URL, userId);
+  if (path) await supabase.storage.from(PROJECT_IMAGE_BUCKET).remove([path]).catch(() => {});
+}
+
+/** Point a project at a new image (already uploaded by the browser), or clear it with null. */
+export async function setProjectImage(projectId: string, url: string | null): Promise<LogResult> {
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+  if (url !== null && !storedImagePath(url, SUPABASE_URL, user.id)) {
+    return { ok: false, error: "That image couldn't be saved — try uploading it again." };
+  }
+
+  const { data: before } = await supabase.from("projects").select("logo_url").eq("id", projectId).maybeSingle();
+  if (!before) return { ok: false, error: "That project no longer exists." };
+
+  const { error } = await supabase.from("projects").update({ logo_url: url }).eq("id", projectId);
+  if (error) return { ok: false, error: error.message };
+  if (before.logo_url !== url) await removeStoredImage(supabase, before.logo_url, user.id);
+
+  revalidateProject(projectId);
+  return { ok: true, error: null };
 }

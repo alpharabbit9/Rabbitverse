@@ -10,6 +10,7 @@ import {
   resolveRef,
   resultToDispatches,
   sanitizeFields,
+  parseIntents,
 } from "./parse-log";
 
 const ctx: LogContext = {
@@ -243,5 +244,17 @@ describe("date handling on the weight and project intents", () => {
       amount: "2",
       log_date: ctx.yesterday,
     });
+  });
+});
+
+describe("parseIntents", () => {
+  const good = { kind: "expense", amount: 450, categoryHint: "Food", note: null, date: "2026-08-26" };
+  it("keeps the good entries when one is malformed", () => {
+    expect(parseIntents({ intents: [good, { kind: "expense", amount: "lots" }] })?.intents).toHaveLength(1);
+  });
+  it("accepts an empty list but not an unusable reply", () => {
+    expect(parseIntents({ intents: [] })).toEqual({ intents: [] });
+    expect(parseIntents({ intents: [{ kind: "nap" }] })).toBeNull();
+    expect(parseIntents("hello")).toBeNull();
   });
 });

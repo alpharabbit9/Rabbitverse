@@ -24,10 +24,10 @@ export function SectionCard({
   badge?: ReactNode;
 }) {
   return (
-    <Link href={href} className="glass group flex flex-col justify-between gap-4 rounded-2xl p-5 transition-colors hover:border-border-strong">
+    <Link href={href} className="glass group flex min-w-0 flex-col justify-between gap-4 rounded-2xl p-5 transition-colors hover:border-border-strong">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium text-fg-secondary">{label}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-medium text-fg-secondary">{label}</span>
           {badge}
         </span>
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card-hover">
@@ -39,7 +39,7 @@ export function SectionCard({
         <div className="text-xs text-fg-muted">{sub}</div>
       </div>
       <div className="opacity-90">
-        <Sparkline data={spark} color={accent} width={220} height={36} />
+        <Sparkline data={spark} color={accent} width={220} height={36} responsive />
       </div>
     </Link>
   );

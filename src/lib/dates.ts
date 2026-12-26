@@ -102,14 +102,14 @@ export function isWithinLogWindow(iso: string, tz: string = DEFAULT_TZ, now: Dat
   return iso === today || iso === addDays(today, -1);
 }
 
-/** Time-of-day greeting for `tz`. */
+/** Time-of-day greeting for `tz`: morning from 5, afternoon from 12, evening from 17, night from 20. */
 export function greeting(tz: string = DEFAULT_TZ, now: Date = new Date()): { text: string; emoji: string } {
   const h = hourIn(tz, now);
   if (h < 5) return { text: "Good night", emoji: "🌙" };
   if (h < 12) return { text: "Good morning", emoji: "☀️" };
   if (h < 17) return { text: "Good afternoon", emoji: "🌤️" };
-  if (h < 21) return { text: "Good evening", emoji: "🌆" };
-  return { text: "Good evening", emoji: "🌙" };
+  if (h < 20) return { text: "Good evening", emoji: "🌆" };
+  return { text: "Good night", emoji: "🌙" };
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

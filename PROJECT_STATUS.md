@@ -11,7 +11,7 @@
 > - Spec & phased plan: `C:\Users\User\.claude\plans\you-are-my-senior-peaceful-pearl.md`
 > - Design system (colors, themes, philosophy): [`design.md`](design.md)
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-12-26_
 
 > **V2 has begun.** V1 is finished; V2.0 ("Tell Rabbit what you did; Rabbit tells you when
 > you're off-track") is a two-pillar build in **7 phases** — full spec in the plan file
@@ -365,12 +365,11 @@ service-role key out → local admin panel is read-only.)
 (page + `create-project-view.tsx`), `src/components/projects/create/` (state machine
 `use-create-project.ts` + ten components), `src/lib/ai/project-blueprint.ts` (+ tests),
 `src/lib/project-logo.ts` (browser-side upload), `projects/blueprint-actions.ts`, and migration
-`0009_project_blueprint.sql` — **NOT yet applied to the live DB**; until it is, Create Project fails
-on the unknown columns and there is no `project-logos` bucket.
+`0009_project_blueprint.sql` — **applied to the live DB** (columns confirmed by an anon-key probe on
+2026-12-26, and a project created end to end).
 **Still not present:** Upstash keys, the reminders Edge Function + cron deploy, Higgsfield mascot
 art. **Now present (V4.0 Phase I):** `.github/workflows/ci.yml` — lint + test + build on push to
-`main` and every PR. **Not yet exercised end-to-end:** the human Phase G checklist (see the roadmap),
-and the signed-in half of Create New Project (the Groq call and the write).
+`main` and every PR. **Not yet exercised end-to-end:** the human Phase G checklist (see the roadmap).
 
 ---
 
@@ -378,7 +377,39 @@ and the signed-in half of Create New Project (the Groq call and the write).
 
 > Newest first. Each entry: date · what changed · what's next.
 
-### 2026-11-29 (latest) — Public recruiter demo account
+### 2026-12-26 (latest) — Review: AI reliability, project structuring, guidance, 3D
+- **Why the AI "didn't summarise":** (1) Groq's free tier allows 8,000 tokens/minute and the resulting
+  429 was shown as "couldn't reach the AI"; (2) strict schemas threw away a whole answer over one extra
+  item; (3) only `/projects/new` could structure an idea; (4) editing a project cut its brief to 2,000 chars.
+- **AI layer:** every call goes through `groqJson` (`lib/ai/groq.ts`) — low reasoning effort, fallback model
+  `openai/gpt-oss-20b`, one short wait on a rate limit, honest messages (`lib/ai/errors.ts`), lenient parsing.
+- **Projects:** one sentence → name, summary, features, problems, milestones, category, type, tags and a time
+  estimate. Drafts survive a reload. Existing projects get the same via `project-structurer.tsx`.
+- **Guidance:** `components/guide/` (getting started + "How … works" cards), `lib/next-move.ts` (best next move).
+- **3D:** `components/three/` with React Three Fiber — the "Your verse" planet on Overview, the rabbit on
+  login. Lazy-loaded; pauses off-screen; respects reduced motion; falls back without WebGL.
+- **Fixed:** blank stat cards at laptop width; level mismatch (60 vs 364 days); fake unread dot on the bell
+  (now links to reminders); spending reads newest-first so the 1,000-row cap can't hide recent rows;
+  overlapping project timeline labels; heatmaps open on the newest weeks; unlabelled Log Activity tabs on phones.
+- **Project images:** the 0009 logo upload is now a proper project image — visible on Create Project, shrunk in
+  the browser (25 MB in, ≤1600px out), shown as the cover on cards, the project page and Completed, and
+  add/change/remove from the project page (`project-image-control.tsx`, `setProjectImage`). Replaced and
+  deleted projects' files are removed from the bucket. No migration needed.
+- **Living background** (`components/scene/`, styles under `.rv-scene` in globals.css): stars, hills tinted per
+  section, a constellation and drifting icons for each section, and a moon (sun in light theme) that rises behind
+  the rabbit at the end of a page (`scene-end.tsx`). SVG + CSS only. Off under reduced motion, or via Settings →
+  Appearance → Moving background.
+- **New rabbit** (blue hoodie, from the user's character sheets): seven transparent poses in `public/mascot/`, listed in
+  `components/mascot/poses.ts`, moved by CSS (`.rv-bun`) in `rabbit-figure.tsx`. State → pose: nothing logged = sit,
+  nothing logged and a target is over = tired (new `tired` state), some progress = standing, strong day = run,
+  near-perfect = jumping. `MascotMoment` puts the user's own mascot in guides, empty lists, AI waits and finished
+  projects. Also the 3D login planet, the moon scene, 404, error and offline (cached by `sw.js`). `proxy.ts` lets
+  `/mascot/` load signed-out. The other five species are still code-drawn heads; the logo is unchanged.
+- **Known:** the milestone "in progress" status chosen at creation isn't shown on the detail page; the
+  Overview trend ignores the per-user week start.
+- **Left:** Workout session screen, history, AI Coach; Upstash keys; reminders deploy; the human checklist.
+
+### 2026-11-29 — Public recruiter demo account
 
 A shared login so recruiters can see the real app (not demo mode) without signing up.
 

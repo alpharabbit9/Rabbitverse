@@ -21,6 +21,7 @@ export function headline(signals: LifeSignals, deltaVsLastWeek: number): string 
  * The mascot's pose — whichever creature the user picked wears it. `targetLevel`
  * holds back the celebration when something is off-track: the mascot still runs,
  * it just doesn't throw a party while a deadline is blown or a cap is busted.
+ * With nothing logged today it waits, or looks worn out if something is off-track.
  */
 export function mascotStateFor(
   todayActivity: DayActivity | undefined,
@@ -28,7 +29,7 @@ export function mascotStateFor(
   targetLevel: TargetLevel = "ok",
 ): MascotState {
   const total = todayActivity ? Object.values(todayActivity.counts).reduce((a, b) => a + b, 0) : 0;
-  if (total === 0) return "sleeping";
+  if (total === 0) return targetLevel === "over" ? "tired" : "sleeping";
   if (score >= 95) return targetLevel === "over" ? "running" : "celebrating";
   if (score >= 80) return "running";
   return "walking";

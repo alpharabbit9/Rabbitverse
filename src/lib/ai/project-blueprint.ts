@@ -17,9 +17,13 @@
   `projects/blueprint-actions.ts`.
 */
 import { z } from "zod";
+import { PROJECT_PRESET_TAGS } from "@/lib/project-tags";
 
 /** Hard ceiling on the description, mirrored by the textarea's counter. */
 export const DESCRIPTION_MAX = 5000;
+
+/** Shorter than this is a word or two, not an idea. One plain sentence is enough. */
+export const DESCRIPTION_MIN = 12;
 
 export const MILESTONE_STATUSES = ["planned", "in_progress", "completed"] as const;
 export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
@@ -50,7 +54,11 @@ Output JSON only, matching exactly this schema:
   "idea": string,
   "keyFeatures": [string],
   "problems": [string],
-  "milestones": [{ "title": string, "description": string, "status": "planned" }]
+  "milestones": [{ "title": string, "description": string, "status": "planned" }],
+  "category": string,
+  "type": string,
+  "tags": [string],
+  "estimatedWeeks": number
 }
 
 Rules:
@@ -62,7 +70,12 @@ Rules:
 - A milestone "description" is one sentence describing the work in that milestone, drawn from the features and modules the user actually mentioned.
 - Milestones must be specific to THIS project. Only the first ("Project Setup & Planning") and last ("Testing & Launch") may be generic.
 - Every milestone "status" is "planned".
-- If the description is too thin to be specific, return fewer items rather than padding with invented ones.
+- If the description is only a sentence or two, cover the few essentials that kind of project always needs, and return fewer items rather than padding.
+- "category" is the life or business area in 1-3 words ("Personal Growth", "Retail", "Education").
+- "type" is what is being made in 1-4 words ("Mobile App", "Full-stack Web App", "Research Paper", "Home Renovation").
+- "tags": 1-4 values, each copied exactly from this list: ${PROJECT_PRESET_TAGS.join(", ")}. Use ["Other"] for a non-software project.
+- "estimatedWeeks": a realistic whole number of weeks (1-52) for one person working part-time.
+- Write every value in the language of the description.
 - Output JSON only. No prose, no markdown fences.`;
 
 export function buildBlueprintPrompt(description: string, opts?: { projectName?: string }): string {
@@ -99,7 +112,83 @@ export const blueprintSchema = z.object({
   keyFeatures: z.array(bullet).min(1).max(12),
   problems: z.array(bullet).min(1).max(12),
   milestones: z.array(blueprintMilestoneSchema).min(1).max(12),
+  // The details below fill in optional form fields, so a missing or odd value
+  // costs that one field and never the whole blueprint.
+  category: z.string().transform((s) => tidy(s).slice(0, 60)).catch(""),
+  type: z.string().transform((s) => tidy(s).slice(0, 60)).catch(""),
+  tags: z.array(z.unknown()).transform(presetTags).catch([]),
+  estimatedWeeks: z.coerce.number().int().min(1).max(104).nullable().catch(null),
 });
+
+/** Keep only real preset tags, whatever the casing, each once. */
+function presetTags(values: unknown[]): string[] {
+  const wanted = new Set(values.map((v) => String(v).trim().toLowerCase()));
+  return PROJECT_PRESET_TAGS.filter((t) => wanted.has(t.toLowerCase())).slice(0, 4);
+}
+
+const clip = (value: unknown, max: number): string =>
+  typeof value === "string" || typeof value === "number" ? truncateWords(tidy(String(value)), max) : "";
+
+/** A list from whatever the model sent: strings, or objects with a title/name. */
+function clipList(value: unknown, max: number): string[] {
+  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(/\r?\n|;/) : [];
+  return raw
+    .map((item) => {
+      if (item && typeof item === "object") {
+        const o = item as Record<string, unknown>;
+        return clip(o.title ?? o.name ?? o.feature ?? o.problem ?? o.description, max);
+      }
+      return clip(item, max);
+    })
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
+/**
+ * Model output → Blueprint, forgiving everything that can be repaired.
+ *
+ * The strict schema used to be the only gate, so one 201-character feature or a
+ * 13th milestone threw the entire answer away and the user saw "Couldn't read
+ * the blueprint". Over-long text is shortened, extra rows dropped and odd shapes
+ * unwrapped first; only an answer with no idea or no milestones is refused.
+ */
+export function parseBlueprint(json: unknown): Blueprint | null {
+  if (!json || typeof json !== "object") return null;
+  let o = json as Record<string, unknown>;
+  // Some replies arrive wrapped: { "blueprint": { ... } }.
+  if (!("idea" in o) && !("milestones" in o)) {
+    const inner = Object.values(o).find((v) => v && typeof v === "object" && !Array.isArray(v));
+    if (inner) o = inner as Record<string, unknown>;
+  }
+
+  const milestones = (Array.isArray(o.milestones) ? o.milestones : [])
+    .map((m) => {
+      const row = (m && typeof m === "object" ? m : { title: m }) as Record<string, unknown>;
+      return {
+        title: clip(row.title ?? row.name, 200),
+        description: clip(row.description ?? row.detail, 500),
+        status: row.status,
+      };
+    })
+    .filter((m) => m.title)
+    .slice(0, 12);
+
+  const keyFeatures = clipList(o.keyFeatures ?? o.key_features ?? o.features, 200);
+  const problems = clipList(o.problems, 200);
+
+  const parsed = blueprintSchema
+    // Either list may be empty here; the create action still wants one of them.
+    .extend({ keyFeatures: z.array(bullet).max(12), problems: z.array(bullet).max(12) })
+    .safeParse({
+      ...o,
+      name: clip(o.name, 120),
+      idea: clip(o.idea ?? o.summary ?? o.description, 1000),
+      keyFeatures,
+      problems,
+      milestones,
+    });
+  return parsed.success && (keyFeatures.length > 0 || problems.length > 0) ? parsed.data : null;
+}
 
 export type Blueprint = z.infer<typeof blueprintSchema>;
 export type BlueprintMilestone = z.infer<typeof blueprintMilestoneSchema>;
@@ -118,6 +207,10 @@ export interface DraftBlueprint {
   keyFeatures: string[];
   problems: string[];
   milestones: DraftMilestone[];
+  category: string;
+  type: string;
+  tags: string[];
+  estimatedWeeks: number | null;
 }
 
 let seq = 0;
@@ -148,6 +241,10 @@ export function toDraft(blueprint: Blueprint): DraftBlueprint {
     keyFeatures: [...blueprint.keyFeatures],
     problems: [...blueprint.problems],
     milestones: blueprint.milestones.map((m) => ({ ...m, id: draftId() })),
+    category: blueprint.category,
+    type: blueprint.type,
+    tags: [...blueprint.tags],
+    estimatedWeeks: blueprint.estimatedWeeks,
   };
 }
 
@@ -272,6 +369,11 @@ export function demoBlueprint(description: string, projectName = ""): Blueprint 
         status: "planned" as const,
       },
     ].slice(0, 8),
+    // Guessing these from keywords would be noise; the form leaves them blank.
+    category: "",
+    type: "",
+    tags: [],
+    estimatedWeeks: null,
   };
 }
 

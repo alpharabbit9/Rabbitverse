@@ -23,6 +23,8 @@ import { TargetBadge, TargetWarnings } from "@/components/dashboard/target-warni
 import { useMoney } from "@/components/locale-provider";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { GettingStarted } from "@/components/guide/getting-started";
+import { LifeVerse } from "@/components/dashboard/life-verse";
 import { AIInsight } from "@/components/dashboard/ai-insight";
 import { MascotSays } from "@/components/dashboard/mascot-says";
 import { TrendChart } from "@/components/charts/trend-chart";
@@ -31,7 +33,6 @@ import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap";
 import { TodayTimeline } from "@/components/dashboard/today-timeline";
 import { SectionCard } from "@/components/dashboard/section-card";
 import { Panel } from "@/components/dashboard/panel";
-import { Ring } from "@/components/ui/ring";
 import { CountUp } from "@/components/ui/count-up";
 
 export interface OverviewViewProps {
@@ -114,6 +115,17 @@ export function OverviewView(p: OverviewViewProps) {
         mascotState={p.mascotState}
       />
 
+      {!p.isDemo && (
+        <GettingStarted
+          progress={{
+            mood: p.journal.length > 0,
+            expense: p.expenses.length > 0,
+            workout: p.workoutLogs.length > 0 || p.activity.some((a) => a.counts.workout > 0),
+            project: p.projects.length > 0,
+          }}
+        />
+      )}
+
       {attention.length > 0 && (
         <section aria-label="Targets needing attention" className="space-y-2">
           <h2 className="text-sm font-semibold text-fg-secondary">
@@ -133,7 +145,7 @@ export function OverviewView(p: OverviewViewProps) {
           value={<CountUp value={p.score} />}
           toneLabel={p.scoreMeta.label}
           toneColor={p.scoreMeta.tone}
-          delta={deltaVsLastWeek >= 0 ? { dir: "up", text: `${Math.abs(deltaVsLastWeek)}`, good: true } : { dir: "down", text: `${Math.abs(deltaVsLastWeek)}`, good: false }}
+          delta={deltaVsLastWeek === 0 ? undefined : deltaVsLastWeek > 0 ? { dir: "up", text: `${Math.abs(deltaVsLastWeek)}`, good: true } : { dir: "down", text: `${Math.abs(deltaVsLastWeek)}`, good: false }}
           spark={{ data: p.lifeTrend.slice(-12).map((pt) => pt.value), color: "var(--accent-mint)" }}
         />
         <StatCard
@@ -168,6 +180,8 @@ export function OverviewView(p: OverviewViewProps) {
         />
       </div>
 
+      <LifeVerse signals={p.signals} score={p.score} label={p.scoreMeta.label} />
+
       {/* AI insight + rabbit says */}
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
         <AIInsight />
@@ -175,8 +189,8 @@ export function OverviewView(p: OverviewViewProps) {
       </div>
 
       {/* trend + balance */}
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
-        <Panel title="Life Score Trend" className="lg:col-span-2" action={<RangeToggle value={range} onChange={setRange} />}>
+      <div className="grid gap-4 sm:gap-5 xl:grid-cols-3">
+        <Panel title="Life Score Trend" className="xl:col-span-2" action={<RangeToggle value={range} onChange={setRange} />}>
           <TrendChart data={trendData} color="var(--accent-mint)" height={240} domain={[0, 100]} />
         </Panel>
         <Panel title="Life Balance" subtitle="You vs ideal">
@@ -185,8 +199,8 @@ export function OverviewView(p: OverviewViewProps) {
       </div>
 
       {/* heatmap + timeline */}
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
-        <Panel title="Daily Activity" className="lg:col-span-2" subtitle="Every green day is a day you showed up">
+      <div className="grid gap-4 sm:gap-5 xl:grid-cols-3">
+        <Panel title="Daily Activity" className="xl:col-span-2" subtitle="Every green day is a day you showed up">
           <ActivityHeatmap activity={p.activity} today={today} />
         </Panel>
         <Panel title="Today's Timeline">
@@ -194,23 +208,8 @@ export function OverviewView(p: OverviewViewProps) {
         </Panel>
       </div>
 
-      {/* life score ring highlight + section cards */}
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-4">
-        <div className="glass flex min-w-0 items-center gap-4 rounded-2xl p-5">
-          <Ring value={p.score} size={104} stroke={9}>
-            <div className="text-center">
-              <div className="number-display text-2xl font-bold">{p.score}</div>
-              <div className="text-[10px] font-medium" style={{ color: p.scoreMeta.tone }}>
-                {p.scoreMeta.label}
-              </div>
-            </div>
-          </Ring>
-          <div>
-            <div className="text-sm font-medium text-fg-secondary">Overall Life Score</div>
-            <p className="mt-1 text-xs text-fg-muted">A blend of your focus, fitness, money, and mind this week.</p>
-          </div>
-        </div>
-
+      {/* section cards */}
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
         <SectionCard href="/projects" icon={SECTION_META.projects.icon} label="Projects" accent={SECTION_META.projects.accent} primary={`${ongoing.length} active`} sub={`${completed.length} completed · ${overallProgress}% overall`} spark={spark("projects")} badge={badgeFor("projects")} />
         <SectionCard href="/workout" icon={SECTION_META.workout.icon} label="Workout" accent={SECTION_META.workout.accent} primary={`${weekWorkouts} workout${weekWorkouts === 1 ? "" : "s"}`} sub={latestWeight ? `${latestWeight}kg · keep going` : "log your first"} spark={spark("workout")} badge={badgeFor("workout")} />
         <SectionCard href="/mental-health" icon={SECTION_META.mental.icon} label="Mental Health" accent={SECTION_META.mental.accent} primary={`Mood ${latestMood}/5`} sub={`${p.journal.length} journal entr${p.journal.length === 1 ? "y" : "ies"}`} spark={spark("mental")} badge={badgeFor("mental")} />

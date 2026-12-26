@@ -91,8 +91,8 @@ export function MilestonesSection({ api }: { api: CreateProjectApi }) {
     <CreateSection
       animate
       step={3}
-      title="Milestones (Auto Generated)"
-      description="AI has broken down your project into actionable milestones."
+      title="Agree the milestones"
+      description="These become your checklist. Ticking them off is what moves the progress ring."
       action={
         <Button
           size="sm"
@@ -157,7 +157,7 @@ export function MilestonesSkeleton() {
     <CreateSection
       animate
       step={3}
-      title="Milestones (Auto Generated)"
+      title="Planning the milestones"
       description="Breaking the work into ordered checkpoints…"
     >
       <ul className="space-y-2.5">

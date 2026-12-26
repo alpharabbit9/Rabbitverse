@@ -12,3 +12,4 @@ export { ProgressRing } from "./progress-ring";
 export { TeamAvatars } from "./team-avatars";
 export { PROJECT_STATUS, tint, type ProjectStatusMeta } from "./status";
 export type { ProjectCardData, ProjectCardStatus, ProjectCardTag, ProjectTeamMember } from "./types";
+export { ProjectCover } from "./project-cover";

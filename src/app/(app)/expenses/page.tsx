@@ -29,7 +29,7 @@ export default async function ExpensesPage() {
   const recent = [...expenses].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6);
 
   const logSlot = (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div key="log" className="grid gap-4 lg:grid-cols-2">
       <Panel title="Log an expense" subtitle="Today or yesterday · saves instantly">
         {categories.length ? (
           <ExpenseForm categories={categories} today={today} yesterday={addDays(today, -1)} action={addExpense} />

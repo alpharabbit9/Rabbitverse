@@ -113,7 +113,9 @@ export function describeTimeZone(tz: string, now: Date = new Date()): string {
   try {
     const offset = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "shortOffset" })
       .formatToParts(now)
-      .find((p) => p.type === "timeZoneName")?.value;
+      .find((p) => p.type === "timeZoneName")?.value
+      // Node writes "GMT+0" where browsers write "GMT"; they must match to hydrate.
+      .replace(/^GMT[+-]0$/, "GMT");
     return offset ? `${label} (${offset})` : label;
   } catch {
     return label;

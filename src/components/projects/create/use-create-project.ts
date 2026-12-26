@@ -13,7 +13,7 @@
   the database, so closing the tab costs the user their draft and nothing else.
 */
 
-import { useCallback, useMemo, useReducer, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   DESCRIPTION_MAX,
@@ -66,6 +66,8 @@ export interface CreateProjectState {
   /** The blueprint came from the offline heuristic rather than the model. */
   offline: boolean;
   blueprint: DraftBlueprint | null;
+  /** The blueprint has hand edits, so regenerating would throw work away. */
+  edited: boolean;
 }
 
 const EMPTY_LOGO: LogoState = { preview: null, url: null, path: null, uploading: false, fileName: null };
@@ -82,6 +84,7 @@ const INITIAL: CreateProjectState = {
   error: null,
   offline: false,
   blueprint: null,
+  edited: false,
 };
 
 type ListKey = "keyFeatures" | "problems";
@@ -101,6 +104,7 @@ type Action =
   | { type: "generateOk"; blueprint: DraftBlueprint; offline: boolean; name: string }
   | { type: "generateFail"; error: string }
   | { type: "reset" }
+  | { type: "restore"; state: CreateProjectState }
   | { type: "clearBlueprint" }
   | { type: "setIdea"; value: string }
   | { type: "listAdd"; key: ListKey; value: string }
@@ -116,7 +120,7 @@ function withBlueprint(
   fn: (b: DraftBlueprint) => DraftBlueprint,
 ): CreateProjectState {
   if (!state.blueprint) return state;
-  return { ...state, blueprint: fn(state.blueprint) };
+  return { ...state, blueprint: fn(state.blueprint), edited: true };
 }
 
 function reducer(state: CreateProjectState, action: Action): CreateProjectState {
@@ -154,9 +158,9 @@ function reducer(state: CreateProjectState, action: Action): CreateProjectState 
       return { ...state, logo: { ...state.logo, url: action.url, path: action.path, uploading: false } };
 
     case "logoFailed":
-      // The preview survives a failed upload: the user picked a real image and
-      // may well want to retry rather than re-find the file.
-      return { ...state, logo: { ...state.logo, uploading: false, url: null, path: null } };
+      // Drop the preview too: showing a picture that was never stored would
+      // promise an image the created project doesn't have.
+      return { ...state, logo: EMPTY_LOGO };
 
     case "logoCleared":
       return { ...state, logo: EMPTY_LOGO };
@@ -171,7 +175,12 @@ function reducer(state: CreateProjectState, action: Action): CreateProjectState 
         error: null,
         offline: action.offline,
         blueprint: action.blueprint,
+        edited: false,
+        // The AI fills in what the user left blank and never overrules what they typed.
         name: state.name.trim() || action.name,
+        category: state.category.trim() || action.blueprint.category,
+        type: state.type.trim() || action.blueprint.type,
+        tags: state.tags.length ? state.tags : action.blueprint.tags,
       };
 
     case "generateFail":
@@ -182,6 +191,9 @@ function reducer(state: CreateProjectState, action: Action): CreateProjectState 
 
     case "reset":
       return INITIAL;
+
+    case "restore":
+      return action.state;
 
     case "setIdea":
       return withBlueprint(state, (b) => ({ ...b, idea: action.value.slice(0, 1000) }));
@@ -230,12 +242,45 @@ function reducer(state: CreateProjectState, action: Action): CreateProjectState 
   }
 }
 
+/**
+ * The draft survives a refresh or an accidental back-swipe. sessionStorage, not
+ * localStorage: it belongs to this tab and this sitting, so a shared computer
+ * doesn't show one person's idea to the next.
+ */
+const DRAFT_KEY = "rv:new-project-draft";
+
+function readDraft(): CreateProjectState | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") as Partial<CreateProjectState> | null;
+    if (!saved || typeof saved.description !== "string") return null;
+    const merged = { ...INITIAL, ...saved };
+    return {
+      ...merged,
+      error: null,
+      phase: merged.blueprint ? "ready" : "idle",
+      // A blob: preview dies with the page; the stored URL is the same picture.
+      logo: { ...EMPTY_LOGO, ...merged.logo, preview: merged.logo?.url ?? null, uploading: false },
+    };
+  } catch {
+    return null; // blocked storage or a draft from an older version
+  }
+}
+
+function writeDraft(state: CreateProjectState | null) {
+  try {
+    if (state) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage full or blocked: the draft just won't survive a refresh.
+  }
+}
+
 export function useCreateProject(onCreated: (projectId: string) => void) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const [generating, startGenerate] = useTransition();
   const [creating, startCreate] = useTransition();
   /** Set while a confirmation dialog is open; the dialog owns what happens next. */
-  const [confirming, setConfirming] = useState<"clear" | null>(null);
+  const [confirming, setConfirming] = useState<"clear" | "regenerate" | null>(null);
 
   // A generation in flight is tracked here as well as by useTransition, because
   // the button must refuse a second click during the await *before* React has
@@ -246,6 +291,7 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
   const hasBlueprint = state.blueprint !== null;
   const hasDraft =
     hasBlueprint ||
+    state.name.trim() !== "" ||
     state.description.trim().length > 0 ||
     state.logo.preview !== null ||
     state.targetDate !== "" ||
@@ -253,7 +299,27 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
     state.category.trim() !== "" ||
     state.type.trim() !== "";
 
+  // ---- draft persistence --------------------------------------------------
+
+  const restored = useRef(false);
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft) dispatch({ type: "restore", state: draft });
+  }, []);
+  useEffect(() => {
+    // The first run still holds the empty state; saving it would erase the
+    // draft the effect above is in the middle of restoring.
+    if (!restored.current) {
+      restored.current = true;
+      return;
+    }
+    writeDraft(hasDraft ? state : null);
+  }, [state, hasDraft]);
+
   // ---- logo ---------------------------------------------------------------
+
+  /** Which pick is current: a slow upload must not land after a newer pick or a removal. */
+  const logoTicket = useRef(0);
 
   const chooseLogo = useCallback(
     (file: File) => {
@@ -269,12 +335,21 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
       const preview = URL.createObjectURL(file);
       dispatch({ type: "logoPending", preview, fileName: file.name });
 
+      const ticket = ++logoTicket.current;
+
       void (async () => {
-        const result = await uploadProjectLogo(file);
+        const result = await uploadProjectLogo(file).catch(() => ({
+          ok: false as const,
+          error: "The upload didn't finish — check your internet and try again.",
+        }));
+        if (ticket !== logoTicket.current) {
+          if (result.ok) void removeProjectLogo(result.path);
+          return;
+        }
         if (result.ok) {
           dispatch({ type: "logoStored", url: result.url, path: result.path });
           void removeProjectLogo(previous);
-          toast.success("Logo added");
+          toast.success("Image added");
         } else {
           dispatch({ type: "logoFailed" });
           toast.error(result.error);
@@ -285,6 +360,7 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
   );
 
   const clearLogo = useCallback(() => {
+    logoTicket.current++;
     if (state.logo.preview) URL.revokeObjectURL(state.logo.preview);
     void removeProjectLogo(state.logo.path);
     dispatch({ type: "logoCleared" });
@@ -292,7 +368,7 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
 
   // ---- generation ---------------------------------------------------------
 
-  const generate = useCallback(() => {
+  const generate = useCallback((offline = false) => {
     if (inFlight.current) return;
     const description = state.description.trim();
     if (!description) {
@@ -304,7 +380,7 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
 
     startGenerate(async () => {
       try {
-        const response = await generateProjectBlueprint({ description, projectName: state.name });
+        const response = await generateProjectBlueprint({ description, projectName: state.name, offline });
         if (!response.ok || !response.blueprint) {
           dispatch({ type: "generateFail", error: response.error ?? "Something went wrong." });
           return;
@@ -313,16 +389,27 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
         dispatch({ type: "generateOk", blueprint: draft, offline: response.offline, name: draft.name });
         toast.success(
           response.offline
-            ? "Blueprint drafted offline — review it before creating"
+            ? "Quick draft ready — it needs your edits"
             : "Blueprint ready — review and edit anything",
         );
       } catch {
-        dispatch({ type: "generateFail", error: "Couldn't reach the AI — try again." });
+        dispatch({ type: "generateFail", error: "Lost the connection — check your internet and try again." });
       } finally {
         inFlight.current = false;
       }
     });
   }, [state.description, state.name]);
+
+  /** Regenerating replaces the whole blueprint, so ask once there are edits in it. */
+  const requestRegenerate = useCallback(() => {
+    if (state.edited) setConfirming("regenerate");
+    else generate();
+  }, [state.edited, generate]);
+
+  const confirmRegenerate = useCallback(() => {
+    setConfirming(null);
+    generate();
+  }, [generate]);
 
   /** "Clear" wipes the whole draft — and asks first once there is one to lose. */
   const requestClear = useCallback(() => {
@@ -364,7 +451,9 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
     [state],
   );
 
-  const validationError = useMemo(() => validateCreatePayload(payload), [payload]);
+  const invalid = useMemo(() => validateCreatePayload(payload), [payload]);
+  // Creating mid-upload would silently save the project without its image.
+  const validationError = invalid ?? (state.logo.uploading ? "Your image is still uploading…" : null);
 
   const create = useCallback(() => {
     if (validationError) {
@@ -374,6 +463,7 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
     startCreate(async () => {
       const result = await createProjectFromBlueprint(payload);
       if (result.ok && result.projectId) {
+        writeDraft(null);
         toast.success("Project created 🚀");
         onCreated(result.projectId);
       } else {
@@ -392,6 +482,7 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
     validationError,
     cancelConfirm: () => setConfirming(null),
     confirmClear,
+    confirmRegenerate,
     actions: {
       setName: (value: string) => dispatch({ type: "setName", value }),
       setDescription: (value: string) => dispatch({ type: "setDescription", value }),
@@ -401,7 +492,10 @@ export function useCreateProject(onCreated: (projectId: string) => void) {
       toggleTag: (tag: string) => dispatch({ type: "toggleTag", tag }),
       chooseLogo,
       clearLogo,
-      generate,
+      generate: () => generate(),
+      /** Draft from the user's own words when the model can't answer. */
+      generateOffline: () => generate(true),
+      requestRegenerate,
       requestClear,
       create,
       setIdea: (value: string) => dispatch({ type: "setIdea", value }),

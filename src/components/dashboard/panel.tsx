@@ -1,12 +1,15 @@
 import { cn } from "@/lib/utils";
 
 export function Panel({
+  id,
   title,
   subtitle,
   action,
   className,
   children,
 }: {
+  /** Anchor target, for links that land on this panel. */
+  id?: string;
   title?: string;
   subtitle?: string;
   action?: React.ReactNode;
@@ -14,7 +17,7 @@ export function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("glass min-w-0 rounded-2xl p-5", className)}>
+    <section id={id} className={cn("glass min-w-0 rounded-2xl p-5", className)}>
       {(title || action) && (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
